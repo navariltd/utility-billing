@@ -13,6 +13,7 @@ frappe.ui.form.on("Utility Service Request", {
 		frm.ignore_doctypes_on_cancel_all = ["BOM"];
 
 		set_dynamic_field_label(frm);
+		if (frm.doc.docstatus === 0) fill_from_party(frm, false);
 
 		if (!frm.is_new()) {
 			frappe.contacts.render_address_and_contact(frm);
@@ -142,6 +143,7 @@ frappe.ui.form.on("Utility Service Request", {
 
 	service_request_from(frm) {
 		set_dynamic_field_label(frm);
+		set_party_name(frm);
 	},
 
 	utility_bill_structure(frm) {
@@ -201,10 +203,13 @@ frappe.ui.form.on("Utility Service Request", {
 		if (frm.doc.service_request_from === "Customer") {
 			default_price_list_from_customer(frm);
 		}
+		fill_from_party(frm, true);
+		set_party_name(frm);
 	},
 
 	property: function (frm) {
-		if (frm.doc.property) {
+		// The party's Territory comes first; the property's only fills a blank one
+		if (frm.doc.property && !frm.party_values?.territory) {
 			frappe.call({
 				method: "frappe.client.get_value",
 				args: {
@@ -555,16 +560,64 @@ function drop_orphan_property_items(frm, properties) {
 	frm.refresh_field("items");
 }
 
+/**
+ * Territory and NRC/Passport No from the chosen customer or lead. A value the
+ * party has is copied and read only; a blank one stays editable, so staff can
+ * enter it for the lead's conversion. The server fills them again on save.
+ * On refresh only the read only state is set, so the form stays clean.
+ */
+function fill_from_party(frm, set_values) {
+	frm.party_values = {};
+	const editable = () => {
+		["territory", "nrcpassport_no"].forEach((field) => {
+			frm.set_df_property(field, "read_only", frm.party_values[field] ? 1 : 0);
+		});
+	};
+	if (!frm.doc.service_request_from || !frm.doc.party_name) {
+		editable();
+		return;
+	}
+
+	frappe.call({
+		method: "utility_billing.utility_billing.utils.request_party.get_party_values",
+		args: { service_request_from: frm.doc.service_request_from, party_name: frm.doc.party_name },
+		callback(r) {
+			frm.party_values = r.message || {};
+			if (set_values && frm.doc.docstatus === 0) {
+				Object.entries(frm.party_values).forEach(([field, value]) => {
+					if (value && frm.doc[field] !== value) frm.set_value(field, value);
+				});
+			}
+			editable();
+		},
+	});
+}
+
+// Customer Name or Lead Name of the chosen party, before the request is saved;
+// the server sets them again on save
+function set_party_name(frm) {
+	if (frm.doc.docstatus !== 0) return;
+	const party = frm.doc.party_name;
+	if (frm.doc.service_request_from === "Customer") {
+		if (frm.doc.lead_name) frm.set_value("lead_name", null);
+		if (!party) return;
+		frappe.db.get_value("Customer", party, "customer_name").then((r) => {
+			if (frm.doc.party_name === party) frm.set_value("customer_name", r.message?.customer_name || null);
+		});
+	} else if (frm.doc.service_request_from === "Lead") {
+		if (!party) return;
+		frappe.db.get_value("Lead", party, ["lead_name", "company_name"]).then((r) => {
+			if (frm.doc.party_name === party) frm.set_value("lead_name", r.message?.lead_name || r.message?.company_name || null);
+		});
+	}
+}
+
 function set_dynamic_field_label(frm) {
 	if (frm.doc.service_request_from == "Customer") {
 		frm.set_df_property("party_name", "label", "Customer");
 		frm.set_df_property("customer", "hidden", 1);
 	} else if (frm.doc.service_request_from == "Lead") {
 		frm.set_df_property("party_name", "label", "Lead");
-	} else if (frm.doc.service_request_from == "Prospect") {
-		frm.set_df_property("party_name", "label", "Prospect");
-	} else if (frm.doc.service_request_from == "CRM Deal") {
-		frm.set_df_property("party_name", "label", "Frappe CRM Deal");
 	}
 
 	frm.fields_dict.party_name.get_query = null;
@@ -1404,7 +1457,9 @@ function disconnect_meter_dialog(frm, options) {
 		: "";
 
 	const dialog = new frappe.ui.Dialog({
-		title: __("Disconnect Meter of {0}", [options.customer]),
+		title: __("Disconnect Meter of {0}", [
+			frm.doc.customer_name ? `${options.customer}: ${frm.doc.customer_name}` : options.customer,
+		]),
 		size: "large",
 		fields: [
 			{ fieldtype: "HTML", fieldname: "warning", options: warning },

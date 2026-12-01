@@ -5,6 +5,7 @@ from unittest.mock import patch
 import frappe
 from frappe.utils import add_days, add_months, get_first_day, getdate, nowdate
 
+from utility_billing.utility_billing.tests import factories
 from utility_billing.utility_billing.utils.fixed_billing import fixed_structure
 
 
@@ -33,7 +34,8 @@ def run_site_checks():
         sample = frappe.get_doc('Utility Bill Structure Assignment', sample_name)
         date = nowdate()
         customer = frappe.get_doc(dict(doctype='Customer', customer_name='Billing verification ' + frappe.generate_hash(length=6),
-            customer_type='Individual', customer_group='Individual', territory='Kenya', default_price_list='Water Tariffs')).insert()
+            customer_type='Individual', customer_group='Individual', territory='Kenya', default_price_list='Water Tariffs',
+            nrc_or_passport_no=factories.TEST_NRC)).insert()
         assignment = frappe.get_doc(dict(doctype='Utility Bill Structure Assignment', customer=customer.name, company=sample.company,
             utility_bill_structure=sample.utility_bill_structure, start_date=get_first_day(date))).insert()
         assignment.submit()

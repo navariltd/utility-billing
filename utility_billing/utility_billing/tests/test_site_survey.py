@@ -13,6 +13,7 @@ from utility_billing.utility_billing.doctype.utility_service_request.utility_ser
     get_site_survey_defaults,
     make_customer,
 )
+from utility_billing.utility_billing.tests import factories
 
 LEAD = "_Test Site Survey Lead"
 
@@ -22,7 +23,7 @@ class SiteSurveyCase(FrappeTestCase):
         self.company = frappe.db.get_value("Company", {}, "name")
         self.properties = frappe.get_all("Utility Property", pluck="name", limit=2)
         self.lead = frappe.get_doc(
-            {"doctype": "Lead", "first_name": LEAD, "company_name": f"{LEAD} Co"}
+            {"doctype": "Lead", "first_name": LEAD, "company_name": f"{LEAD} Co", **factories.party_details()}
         ).insert(ignore_permissions=True).name
 
     def tearDown(self):
@@ -46,6 +47,12 @@ class SiteSurveyCase(FrappeTestCase):
             request.append("requested_properties", {"utility_property": name}).db_insert()
         return request.name
 
+    def old_request(self, party_type, party):
+        """A request saved before Service Request From was limited to Customer and Lead."""
+        name = self.request("Customer", frappe.db.get_value("Customer", {}, "name"))
+        frappe.db.set_value("Utility Service Request", name, {"service_request_from": party_type, "party_name": party})
+        return name
+
     def issue(self, request, customer=None):
         return frappe.get_doc(
             {
@@ -65,8 +72,9 @@ class TestSurveyDefaults(SiteSurveyCase):
     def test_other_parties_fill_no_lead(self):
         customer = frappe.db.get_value("Customer", {}, "name")
         self.assertIsNone(get_site_survey_defaults(self.request("Customer", customer))["lead"])
-        self.assertIsNone(get_site_survey_defaults(self.request("Prospect", "_Test Prospect"))["lead"])
-        self.assertIsNone(get_site_survey_defaults(self.request("CRM Deal", "_Test Deal"))["lead"])
+        # New requests are for a Customer or a Lead only; older ones may be for another party
+        self.assertIsNone(get_site_survey_defaults(self.old_request("Prospect", "_Test Prospect"))["lead"])
+        self.assertIsNone(get_site_survey_defaults(self.old_request("CRM Deal", "_Test Deal"))["lead"])
 
     def test_the_property_comes_from_the_header_else_the_one_row(self):
         first, second = self.properties

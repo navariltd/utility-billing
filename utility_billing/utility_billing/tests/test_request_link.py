@@ -11,6 +11,7 @@ from unittest import skipUnless
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
+from utility_billing.utility_billing.tests import factories
 from utility_billing.utility_billing.utils.request_link import (
     check_meters_of_customer,
     check_request_customer,
@@ -52,7 +53,9 @@ class RequestLinkCase(FrappeTestCase):
         frappe.db.rollback()
 
     def make_customer(self, name):
-        return frappe.get_doc({"doctype": "Customer", "customer_name": name, "customer_type": "Individual"}).insert(
+        return frappe.get_doc(
+            {"doctype": "Customer", "customer_name": name, "customer_type": "Individual", **factories.party_details()}
+        ).insert(
             ignore_permissions=True
         ).name
 

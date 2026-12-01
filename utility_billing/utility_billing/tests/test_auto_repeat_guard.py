@@ -21,6 +21,7 @@ from utility_billing.utility_billing.doctype.utility_service_request.utility_ser
 )
 from utility_billing.utility_billing.overrides.server import auto_repeat as app_auto_repeat
 from utility_billing.utility_billing.overrides.server.auto_repeat import UtilityBillingAutoRepeat, copy_is_due
+from utility_billing.utility_billing.tests import factories
 
 ITEM = "_Test Auto Repeat Guard Item"
 real_now = frappe_dates.now_datetime
@@ -89,7 +90,12 @@ class TestCopyGuard(FrappeTestCase):
     def setUp(self):
         self.company = frappe.db.get_value("Company", {}, "name")
         self.customer = frappe.get_doc(
-            {"doctype": "Customer", "customer_name": "_Test Auto Repeat Guard", "customer_type": "Individual"}
+            {
+                "doctype": "Customer",
+                "customer_name": "_Test Auto Repeat Guard",
+                "customer_type": "Individual",
+                **factories.party_details(),
+            }
         ).insert(ignore_permissions=True).name
         if not frappe.db.exists("Item", ITEM):
             frappe.get_doc(

@@ -4,6 +4,7 @@ from unittest.mock import patch
 import frappe
 
 from utility_billing.utility_billing.utils.structure_billing import band_for_consumption, structure_rates, check_monthly_duplicate
+from utility_billing.utility_billing.tests import factories
 
 
 class TestStructureBilling(TestCase):
@@ -384,7 +385,7 @@ def run_integration_check():
         company = '_Test Company'
         currency = frappe.db.get_value('Company', company, 'default_currency')
         customer = frappe.get_doc(dict(doctype='Customer', customer_name='Billing Check ' + suffix,
-                                      customer_type='Individual')).insert()
+                                      customer_type='Individual', **factories.party_details())).insert()
         warehouse = frappe.get_doc(dict(doctype='Warehouse', warehouse_name='Billing Check ' + suffix, company=company)).insert().name
         items = []
         for service in ('Water', 'Sewer'):
@@ -418,7 +419,8 @@ def run_integration_check():
         order = frappe.get_doc('Sales Order', order_name)
         assert [(row.qty, row.rate) for row in order.items] == [(15, 8), (15, 4)]
         assert order.net_total == 180
-        fixed_customer = frappe.get_doc(dict(doctype='Customer', customer_name='Fixed Check ' + suffix, customer_type='Individual')).insert()
+        fixed_customer = frappe.get_doc(dict(doctype='Customer', customer_name='Fixed Check ' + suffix, customer_type='Individual',
+            **factories.party_details())).insert()
         fixed = frappe.get_doc(dict(doctype='Utility Bill Structure', naming_series='UBS-.YYYY.-', fiscal_year=fy,
             company=company, items=[dict(item=items[0], amount=500, discount=10)])).insert()
         fixed.submit()

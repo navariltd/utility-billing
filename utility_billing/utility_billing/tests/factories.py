@@ -94,8 +94,35 @@ def ensure_property(property_name: str, service_item: str | None = None) -> str:
     return property_name
 
 
+TEST_TERRITORY = "_Test Utility Territory"
+TEST_NRC = "_TEST-NRC-0001"
+
+
+def ensure_territory(territory: str = TEST_TERRITORY) -> str:
+    """Create the given territory under the root territory if it does not exist.
+
+    Returns:
+        The territory name.
+    """
+    if not frappe.db.exists("Territory", territory):
+        root = frappe.db.get_value("Territory", {"parent_territory": ("in", ("", None))}, "name")
+        frappe.get_doc(
+            {"doctype": "Territory", "territory_name": territory, "parent_territory": root, "is_group": 0}
+        ).insert(ignore_permissions=True)
+
+    return territory
+
+
+def party_details() -> dict:
+    """Return the Territory and NRC/Passport No every test Customer and Lead needs."""
+    return {"territory": ensure_territory(), "nrc_or_passport_no": TEST_NRC}
+
+
 def ensure_customer(customer_name: str) -> str:
     """Create the given individual customer if it does not exist.
+
+    The customer is named ``customer_name`` even where customers are named by
+    series, so callers can use the name as the customer's ID.
 
     Args:
         customer_name: Customer name.
@@ -107,7 +134,8 @@ def ensure_customer(customer_name: str) -> str:
         customer = frappe.new_doc("Customer")
         customer.customer_name = customer_name
         customer.customer_type = "Individual"
-        customer.insert(ignore_permissions=True)
+        customer.update(party_details())
+        customer.insert(ignore_permissions=True, set_name=customer_name)
 
     return customer_name
 
