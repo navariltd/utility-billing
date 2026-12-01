@@ -1065,8 +1065,8 @@ function open_new_sales_document(frm, docType) {
 		customer: frm.doc.customer,
 		customer_name: frm.doc.customer_name,
 		utility_service_request: frm.doc.name,
-		// The one property row, else the request's own; Territory from the request
-		utility_property: properties.length === 1 ? properties[0] : frm.doc.utility_property || null,
+		// The request's own unit, else its one property row; Territory from the request
+		utility_property: frm.doc.utility_property || (properties.length === 1 ? properties[0] : null),
 		territory: frm.doc.territory || null,
 	};
 
@@ -1269,8 +1269,8 @@ async function showSalesDocumentModal(frm, docType, allowAdditionalRows = false,
 			label: __("Property"),
 			fieldtype: "Link",
 			options: "Utility Property",
-			// From a quotation, the request's own unit first; empty, the server still takes it
-			default: (quotation && frm.doc.utility_property) || (properties.length == 1 ? properties[0] : null),
+			// The request's own unit first, else its one property row; empty, the server still takes the request's
+			default: frm.doc.utility_property || (properties.length == 1 ? properties[0] : null),
 			// mandatory_depends_on: properties.length ? "eval:1" : "eval:0",
 
 			get_query: () => {
@@ -1279,7 +1279,7 @@ async function showSalesDocumentModal(frm, docType, allowAdditionalRows = false,
 				}
 
 				return {
-					filters: [["name", "in", properties]],
+					filters: [["name", "in", [...new Set([frm.doc.utility_property, ...properties].filter(Boolean))]]],
 				};
 			},
 
