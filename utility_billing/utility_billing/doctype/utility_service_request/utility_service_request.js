@@ -73,10 +73,6 @@ frappe.ui.form.on("Utility Service Request", {
 					company: frm.doc.company || frappe.defaults.get_user_default("Company"),
 				};
 
-				if (frm.doc.utility_property) {
-					filters.parent_utility_property = frm.doc.utility_property;
-				}
-
 				if (selectedProperties.length > 0) {
 					filters.name = ["not in", selectedProperties];
 				}
