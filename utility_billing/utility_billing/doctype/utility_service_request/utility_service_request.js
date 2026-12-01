@@ -879,7 +879,13 @@ function get_customer_section_fields(frm, customerName) {
 	];
 }
 
-function get_item_table_fields(frm) {
+/**
+ * The request's item columns for the Sales Order and Sales Invoice dialog.
+ *
+ * @param {object} options - ``read_only``: fieldnames to lock; ``on_change``:
+ *   called after a row's quantity or rate changes.
+ */
+function get_item_table_fields(frm, options = {}) {
 	const child_table = frm.fields_dict["items"];
 	const child_fields = child_table.grid.docfields;
 
@@ -889,7 +895,7 @@ function get_item_table_fields(frm) {
 			fieldname: field.fieldname,
 			fieldtype: field.fieldtype,
 			in_list_view: field.in_list_view,
-			read_only: field.read_only,
+			read_only: (options.read_only || []).includes(field.fieldname) ? 1 : field.read_only,
 			depends_on: field.depends_on,
 			options: field.options,
 			reqd: field.reqd,
@@ -899,10 +905,11 @@ function get_item_table_fields(frm) {
 		if (field.fieldname === "qty" || field.fieldname === "rate") {
 			config.onchange = function () {
 				calculate_row_amount(this.grid_row);
+				options.on_change?.();
 			};
 		}
 
-		if (field.fieldname === "item_code") {
+		if (field.fieldname === "item_code" && !config.read_only) {
 			config.onchange = function () {
 				const row = this.grid_row;
 				if (this.value) {
@@ -1180,12 +1187,24 @@ function open_new_sales_document(frm, docType) {
 		});
 }
 
-async function showSalesDocumentModal(frm, docType, allowAdditionalRows = false) {
+/**
+ * The Sales Order or Sales Invoice dialog of the request.
+ *
+ * With ``quotation`` (from ``quotation_order_rows``) the grid holds the
+ * quotation's lines left to order instead of the request's items: staff edit
+ * quantities, warehouses and dates but not the item or unit (nor the rate when
+ * Selling Settings keep the quotation's), cannot add lines, and the server
+ * matches each line back to the quotation.
+ */
+async function showSalesDocumentModal(frm, docType, allowAdditionalRows = false, quotation = null) {
 	const customer = await frappe.db.get_value("Customer", frm.doc.customer, ["customer_name"]);
 	const today = frappe.datetime.get_today();
 
-	const title =
-		docType === "Sales Order" ? __("Create Sales Order") : __("Create Sales Invoice");
+	const title = quotation
+		? __("Create Sales Order from {0}", [quotation.name])
+		: docType === "Sales Order"
+			? __("Create Sales Order")
+			: __("Create Sales Invoice");
 
 	const primaryActionMethod =
 		docType === "Sales Order"
@@ -1216,7 +1235,8 @@ async function showSalesDocumentModal(frm, docType, allowAdditionalRows = false)
 			label: __("Company"),
 			fieldtype: "Link",
 			options: "Company",
-			default: frm.doc.company || frappe.defaults.get_user_default("Company"),
+			default: quotation?.company || frm.doc.company || frappe.defaults.get_user_default("Company"),
+			read_only: quotation ? 1 : 0,
 			reqd: 1,
 		},
 	];
@@ -1249,7 +1269,8 @@ async function showSalesDocumentModal(frm, docType, allowAdditionalRows = false)
 			label: __("Property"),
 			fieldtype: "Link",
 			options: "Utility Property",
-			default: properties.length == 1 ? properties[0] : null,
+			// From a quotation, the request's own unit first; empty, the server still takes it
+			default: (quotation && frm.doc.utility_property) || (properties.length == 1 ? properties[0] : null),
 			// mandatory_depends_on: properties.length ? "eval:1" : "eval:0",
 
 			get_query: () => {
@@ -1280,12 +1301,12 @@ async function showSalesDocumentModal(frm, docType, allowAdditionalRows = false)
 					if (property_line.end_date) {
 						dialog.set_value("end_date", property_line.end_date);
 					}
-					items.forEach((row) => {
+					(quotation ? [] : items).forEach((row) => {
 						row.utility_property = selected_value;
 						row.frequency = property_line.frequency;
 					});
 				} else {
-					items.forEach((row) => {
+					(quotation ? [] : items).forEach((row) => {
 						row.utility_property = selected_value;
 						row.frequency = null;
 					});
@@ -1294,7 +1315,8 @@ async function showSalesDocumentModal(frm, docType, allowAdditionalRows = false)
 					dialog.set_value("end_date", null);
 				}
 
-				dialog.set_value("items_table", items);
+				// A quotation's lines keep their own unit; the Property is the order's
+				if (!quotation) dialog.set_value("items_table", items);
 			},
 		},
 		{
@@ -1362,13 +1384,24 @@ async function showSalesDocumentModal(frm, docType, allowAdditionalRows = false)
 			label: __(""),
 			collapsible: 0,
 		},
+		...(quotation
+			? [{ fieldname: "quotation_total", fieldtype: "HTML", options: quotation_total_html(quotation, quotation.rows) }]
+			: []),
 		{
 			fieldname: "items_table",
 			fieldtype: "Table",
 			label: __("Items"),
-			fields: get_item_table_fields(frm),
-			data: prepare_items_data(frm),
-			cannot_add_rows: !allowAdditionalRows,
+			fields: get_item_table_fields(
+				frm,
+				quotation
+					? {
+							read_only: ["item_code", "uom", ...(quotation.same_rate ? ["rate"] : [])],
+							on_change: () => refresh_quotation_total(dialog, quotation),
+						}
+					: {},
+			),
+			data: quotation ? quotation_dialog_rows(frm, quotation) : prepare_items_data(frm),
+			cannot_add_rows: quotation ? true : !allowAdditionalRows,
 
 			on_edit: function (row, row_modal) {
 				dialog.$wrapper.addClass("frappe-modal-hidden");
@@ -1425,6 +1458,30 @@ async function showSalesDocumentModal(frm, docType, allowAdditionalRows = false)
 						"Recurring Billing End Date cannot be before Recurring Billing Start Date.",
 					),
 				);
+				return;
+			}
+
+			if (quotation) {
+				frappe.call({
+					method: `${QUOTATION_ORDER_METHOD}.make_sales_order_from_quotation`,
+					args: {
+						request: frm.doc.name,
+						quotation: quotation.name,
+						items: items,
+						transaction_date: values.posting_date,
+						property: values.utility_property,
+						enable_auto_repeat: values.enable_auto_repeat,
+						adjustment_rule: values.adjustment_rule,
+						start_date: values.start_date,
+						end_date: values.end_date,
+					},
+					freeze: true,
+					callback: (response) => {
+						if (!response.message) return;
+						dialog.hide();
+						frappe.set_route("Form", "Sales Order", response.message);
+					},
+				});
 				return;
 			}
 
@@ -1623,12 +1680,16 @@ async function addActionButtons(frm) {
 			frm.add_custom_button(
 				__("Sales Order"),
 				function () {
-					if (isItemPriceApproach) {
-						open_new_sales_document(frm, "Sales Order");
-						return;
-					}
+					const from_request = () => {
+						if (isItemPriceApproach) {
+							open_new_sales_document(frm, "Sales Order");
+							return;
+						}
 
-					showSalesDocumentModal(frm, "Sales Order", enableExtraRows);
+						showSalesDocumentModal(frm, "Sales Order", enableExtraRows);
+					};
+
+					open_sales_order(frm, from_request);
 				},
 				__("Create"),
 			);
@@ -1760,6 +1821,132 @@ async function addActionButtons(frm) {
 			__("Create"),
 		);
 	}
+}
+
+const QUOTATION_ORDER_METHOD = "utility_billing.utility_billing.utils.request_quotation_order";
+const FROM_REQUEST = "__request";
+
+/**
+ * Create > Sales Order: as before when the request has no quotation, else a
+ * choice between an Open or Partially Ordered quotation and the request.
+ */
+async function open_sales_order(frm, from_request) {
+	const quotations =
+		(
+			await frappe.call({
+				method: `${QUOTATION_ORDER_METHOD}.request_quotations`,
+				args: { request: frm.doc.name },
+			})
+		).message || [];
+
+	if (!quotations.length) {
+		from_request();
+		return;
+	}
+
+	choose_sales_order_source(frm, quotations, from_request);
+}
+
+function quotation_rows_html(quotations) {
+	const rows = quotations
+		.map((quotation) => {
+			const note = quotation.note
+				? `<span class="text-${quotation.docstatus === 0 ? "muted" : "warning"}">${frappe.utils.escape_html(quotation.note)}</span>`
+				: "";
+			return `<tr>
+				<td>${frappe.utils.get_form_link("Quotation", quotation.name, true)}</td>
+				<td>${__(quotation.status)}</td>
+				<td class="text-right">${format_currency(quotation.grand_total, quotation.currency)}</td>
+				<td>${quotation.valid_till ? frappe.datetime.str_to_user(quotation.valid_till) : ""}</td>
+				<td>${note}</td>
+			</tr>`;
+		})
+		.join("");
+
+	return `<table class="table table-bordered table-sm">
+		<thead><tr>
+			<th>${__("Quotation")}</th><th>${__("Status")}</th><th class="text-right">${__("Total")}</th>
+			<th>${__("Valid Till")}</th><th></th>
+		</tr></thead>
+		<tbody>${rows}</tbody>
+	</table>`;
+}
+
+/**
+ * Create From: an Open or Partially Ordered quotation, or always the request.
+ * An Open quotation is chosen by default, else the request. A quotation opens
+ * the request's item dialog with its lines; the request takes the usual route.
+ */
+function choose_sales_order_source(frm, quotations, from_request) {
+	const orderable = quotations.filter((quotation) => !quotation.note);
+	const first_open = orderable.find((quotation) => quotation.status === "Open");
+
+	const dialog = new frappe.ui.Dialog({
+		title: __("Create Sales Order"),
+		fields: [
+			{ fieldname: "quotations", fieldtype: "HTML", options: quotation_rows_html(quotations) },
+			{
+				fieldname: "source",
+				label: __("Create From"),
+				fieldtype: "Select",
+				reqd: 1,
+				options: [
+					...orderable.map((quotation) => ({
+						label: `${quotation.name} (${__(quotation.status)})`,
+						value: quotation.name,
+					})),
+					{ label: __("The request"), value: FROM_REQUEST },
+				],
+				default: first_open ? first_open.name : FROM_REQUEST,
+				description: __("A Lost, Expired or Cancelled quotation keeps its status: create the order from the request."),
+			},
+		],
+		primary_action_label: __("Continue"),
+		async primary_action(values) {
+			if (values.source === FROM_REQUEST) {
+				dialog.hide();
+				from_request();
+				return;
+			}
+
+			const quotation = (
+				await frappe.call({
+					method: `${QUOTATION_ORDER_METHOD}.quotation_order_rows`,
+					args: { request: frm.doc.name, quotation: values.source },
+					freeze: true,
+				})
+			).message;
+			if (!quotation) return;
+
+			dialog.hide();
+			showSalesDocumentModal(frm, "Sales Order", false, quotation);
+		},
+	});
+	dialog.show();
+}
+
+/** The quotation's lines as rows of the request's item grid. */
+function quotation_dialog_rows(frm, quotation) {
+	const allowed = frm.fields_dict["items"].grid.docfields.map((field) => field.fieldname);
+	return quotation.rows.map((row) =>
+		Object.fromEntries(Object.entries(row).filter(([key]) => allowed.includes(key))),
+	);
+}
+
+function quotation_total_html(quotation, rows) {
+	const order_total = (rows || []).reduce((total, row) => total + flt(row.qty) * flt(row.rate), 0);
+	const differs = Math.abs(order_total - flt(quotation.total)) >= 0.01;
+	return `<p class="${differs ? "text-warning" : "text-muted"}">
+		${__("Quotation {0} items total: {1}", [quotation.name, format_currency(quotation.total, quotation.currency)])}
+		&nbsp;&middot;&nbsp;
+		${__("This order: {0}", [format_currency(order_total, quotation.currency)])}
+	</p>`;
+}
+
+function refresh_quotation_total(dialog, quotation) {
+	dialog.fields_dict.quotation_total.$wrapper.html(
+		quotation_total_html(quotation, dialog.get_value("items_table")),
+	);
 }
 
 /**

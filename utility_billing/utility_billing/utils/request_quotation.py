@@ -12,6 +12,7 @@ import frappe
 from frappe import _
 from frappe.utils import today
 
+from utility_billing.utility_billing.utils.price_list import sales_order_price_list
 from utility_billing.utility_billing.utils.request_dimensions import fill_dimensions
 
 REQUEST_DOCTYPE = "Utility Service Request"
@@ -71,8 +72,8 @@ def make_quotation(source_name: str) -> str:
             "utility_property": request.get("utility_property") or single_property(request),
         }
     )
-    if request.price_list:
-        quotation.selling_price_list = request.price_list
+    # As for the request's Sales Order: the customer's, its group's, then Selling Settings'
+    quotation.selling_price_list = request.price_list or sales_order_price_list(request.customer)
     if request.currency:
         quotation.currency = request.currency
 

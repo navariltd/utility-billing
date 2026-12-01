@@ -130,7 +130,8 @@ graph TD
     B --> C["Create Customer"]
     C --> D["Site Survey"]
     D --> H["Create BOM"]
-    H --> F["Sales Order"]
+    H --> Q["Quotation"]
+    Q --> F["Sales Order"]
     F --> G["Sales Invoice"]
 
 ```
@@ -168,6 +169,54 @@ When **Rent Billing Approach** is **Item Price**, **Create → Sales Order**
 skips the modal and opens the standard **new Sales Order form**
 instead, pre-filled with the customer, the service request, the company, the
 dates and the price list. The document is completed and saved on its own form.
+
+#### Quotations
+
+**Create → Quotation** makes a draft **Quotation** from the request, before or
+after it is submitted, and opens it. The quotation goes to the request's
+customer, or to its lead when the lead is not a customer yet. It takes the
+request's items, quantities, rates, price list, currency, company, Territory
+and Utility Property. Edit the rates, validity and terms on the quotation and
+submit it yourself. A request may have several quotations; they are listed in
+its **Connections** tab.
+
+- When the request's **Issue Type** is ticked **Quotation after BOM** (for
+  example New Connection), the button appears only once the request's BOM is
+  complete. Other request types offer it as soon as the request is saved.
+- When the request converts its lead, the lead's quotations move to the new
+  customer.
+- A quotation made from a request keeps its party and request link. Its own
+  **Create → Sales Order**, and **Get Items From → Quotation** on a Sales Order
+  or Sales Invoice, are refused with "Create the Sales Order from Utility
+  Service Request …". Items, quantities, rates, validity, terms, **Set as
+  Lost** and **Cancel** work as usual.
+
+When the request has quotations, **Create → Sales Order** first lists them with
+their status, total and validity, and asks what to create the order from:
+
+- an **Open** or **Partially Ordered** quotation: **Continue** opens the
+  request's item dialog with the quotation's lines still to order. A stock
+  line without a warehouse takes the item's default warehouse for the company
+  (else its Item Group's or Brand's, else the company's Default Warehouse);
+  set any that are still blank, one row at a time. You may lower a quantity,
+  change the warehouse, delivery date or unit of a line, or delete a line, but
+  not change its item or add one, and the rate stays the quotation's when
+  **Selling Settings → Maintain Same Rate** is on. The quotation's items total
+  is shown beside the grid. **Create** makes a draft Sales Order linked to the
+  quotation and the request, with a delivery date a week out and the request's
+  Territory and Utility Property where blank. The dialog's **Property** is the
+  order's; lines keep their own unit. The quotation's payment terms are not
+  carried. Auto Repeat can be set up as in the usual dialog. Lines you leave
+  out stay on the quotation, which becomes **Partially Ordered**;
+- **the request**: always offered, and the usual route above. It is the
+  default when no quotation is **Open**.
+
+A draft quotation is listed with "Submit the quotation first". A **Lost**,
+**Expired** (past its Valid Till) or **Cancelled** quotation is listed with a
+warning and is never used: create the order from the request, and the
+quotation keeps its status. A request with no quotation goes straight to the
+usual route. Cancelling or amending a quotation that already has a submitted
+Sales Order is handled by ERPNext.
 
 ### 5️⃣ Sales Invoice & Payment
 

@@ -138,6 +138,46 @@ class TestQuotation(RequestQuotationCase):
             [(ITEM, 3, 250, self.unit)],
         )
 
+    def test_the_request_rate_above_zero_else_the_price_list(self):
+        frappe.get_doc(
+            {"doctype": "Item Price", "item_code": ITEM, "price_list": self.price_list, "price_list_rate": 999}
+        ).insert(ignore_permissions=True)
+        priced = self.request()
+        unpriced = self.request(items=[{"item_code": ITEM, "qty": 1, "rate": 0}])
+
+        rates = [frappe.get_doc("Quotation", make_quotation(r.name)).items[0].rate for r in (priced, unpriced)]
+
+        self.assertEqual(rates, [250, 999])
+
+    def test_without_a_request_price_list_the_customer_group_list_prices_it(self):
+        group_list = factories.ensure_price_list("_Test Request Quotation Group List")
+        for price_list, rate in ((self.price_list, 60000), (group_list, 3000)):
+            frappe.get_doc(
+                {"doctype": "Item Price", "item_code": ITEM, "price_list": price_list, "price_list_rate": rate}
+            ).insert(ignore_permissions=True)
+        group = frappe.get_doc(
+            {
+                "doctype": "Customer Group",
+                "customer_group_name": "_Test Request Quotation Group",
+                "parent_customer_group": frappe.db.get_value("Customer Group", {"is_group": 1}, "name"),
+                "default_price_list": group_list,
+            }
+        ).insert(ignore_permissions=True)
+        frappe.db.set_value("Customer", self.customer, {"customer_group": group.name, "default_price_list": None})
+
+        request = self.request(price_list=None, items=[{"item_code": ITEM, "qty": 1, "rate": 0}])
+        self.assertFalse(request.price_list)
+        quotation = frappe.get_doc("Quotation", make_quotation(request.name))
+
+        self.assertEqual((quotation.selling_price_list, quotation.items[0].rate), (group_list, 3000))
+
+    def test_the_request_price_list_wins(self):
+        request = self.request()
+
+        quotation = frappe.get_doc("Quotation", make_quotation(request.name))
+
+        self.assertEqual(quotation.selling_price_list, self.price_list)
+
     def test_several_quotations_per_request(self):
         request = self.request()
 

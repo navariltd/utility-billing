@@ -67,6 +67,7 @@ doctype_js = {
 	"Warranty Claim": "utility_billing/overrides/client/warranty_claim.js",
 	"BOM": "utility_billing/overrides/client/bom.js",
 	"Lead": "utility_billing/overrides/client/lead.js",
+	"Quotation": "utility_billing/overrides/client/quotation.js",
 }
 # doctype_js = {"Customer": "utility_billing/overrides/client/customer.js"}
 doctype_list_js = {
@@ -242,6 +243,9 @@ doc_events = {
 			"utility_billing.utility_billing.utils.previous_reading.check_opening_reading",
 		],
 	},
+	"Quotation": {
+		"before_validate": ["utility_billing.utility_billing.overrides.server.quotation.before_validate"],
+	},
 	"BOM": {
 		"before_insert": ["utility_billing.utility_billing.overrides.server.bom.before_insert"],
 		"validate": ["utility_billing.utility_billing.overrides.server.bom.validate"],
@@ -285,6 +289,13 @@ scheduler_events = {
 override_whitelisted_methods = {
 	"erpnext.selling.doctype.sales_order.sales_order.get_work_order_items": (
 		"utility_billing.utility_billing.overrides.server.sales_order.get_work_order_items"
+	),
+	# A quotation made from a request gets its Sales Order from the request
+	"erpnext.selling.doctype.quotation.quotation.make_sales_order": (
+		"utility_billing.utility_billing.overrides.server.quotation.make_sales_order"
+	),
+	"erpnext.selling.doctype.quotation.quotation.make_sales_invoice": (
+		"utility_billing.utility_billing.overrides.server.quotation.make_sales_invoice"
 	),
 }
 #
