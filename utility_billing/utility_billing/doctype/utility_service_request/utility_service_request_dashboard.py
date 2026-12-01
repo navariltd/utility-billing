@@ -5,6 +5,7 @@ def get_data():
             {
                 "label": "Sales",
                 "items": [
+                    "Quotation",
                     "Sales Order",
                     "Sales Invoice",
                 ],

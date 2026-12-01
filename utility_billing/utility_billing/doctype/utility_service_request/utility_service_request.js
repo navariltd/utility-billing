@@ -14,6 +14,8 @@ frappe.ui.form.on("Utility Service Request", {
 			"Sales Invoice": () => false,
 			"Meter Reading": () => false,
 		};
+		// The Connections "+" for Quotation shows and presses Create > Quotation
+		frm.custom_make_buttons = { Quotation: "Quotation" };
 	},
 
 	refresh: async function (frm) {
@@ -1056,7 +1058,9 @@ function open_new_sales_document(frm, docType) {
 		customer: frm.doc.customer,
 		customer_name: frm.doc.customer_name,
 		utility_service_request: frm.doc.name,
-		utility_property: properties.length === 1 ? properties[0] : null,
+		// The one property row, else the request's own; Territory from the request
+		utility_property: properties.length === 1 ? properties[0] : frm.doc.utility_property || null,
+		territory: frm.doc.territory || null,
 	};
 
 	if (docType === "Sales Order") {
@@ -1138,6 +1142,16 @@ function open_new_sales_document(frm, docType) {
 						"item_name",
 						source_row.item_name,
 					);
+					// A blank row property takes the header's, as on the server
+					const row_property = source_row.utility_property || values.utility_property;
+					if (row_property && frappe.meta.has_field(row.doctype, "utility_property")) {
+						await frappe.model.set_value(
+							row.doctype,
+							row.name,
+							"utility_property",
+							row_property,
+						);
+					}
 				}
 
 				new_frm.refresh_field("items");
@@ -1622,6 +1636,8 @@ async function addActionButtons(frm) {
 		}
 	}
 
+	await add_quotation_button(frm, currentStatus);
+
 	// A disconnection or reconnection request needs no site survey
 	const surveyFreeTypes = [
 		settings?.disconnection_request_type,
@@ -1744,6 +1760,33 @@ async function addActionButtons(frm) {
 			__("Create"),
 		);
 	}
+}
+
+/**
+ * Create > Quotation, before and after submit, on a saved request that is not
+ * cancelled: once its BOM is complete when its Issue Type is ticked "Quotation
+ * after BOM". The server checks again and creates a draft for staff to edit.
+ */
+async function add_quotation_button(frm, currentStatus) {
+	if (frm.is_new() || frm.doc.docstatus === 2 || !frappe.model.can_create("Quotation")) return;
+
+	const afterBom = frm.doc.request_type
+		? (await frappe.db.get_value("Issue Type", frm.doc.request_type, "quotation_after_bom"))
+				?.message?.quotation_after_bom
+		: 0;
+	if (afterBom == 1 && currentStatus !== "BOM Completed") return;
+
+	frm.add_custom_button(
+		__("Quotation"),
+		() =>
+			frappe.call({
+				method: "utility_billing.utility_billing.utils.request_quotation.make_quotation",
+				args: { source_name: frm.doc.name },
+				freeze: true,
+				callback: (r) => r.message && frappe.set_route("Form", "Quotation", r.message),
+			}),
+		__("Create"),
+	);
 }
 
 function handle_response(response, actionLabel, frm) {

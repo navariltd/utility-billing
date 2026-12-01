@@ -14,8 +14,10 @@ from frappe.utils import add_days, add_months, get_last_day, getdate, nowdate
 from utility_billing.utility_billing.utils.bom import set_request_boms
 from utility_billing.utility_billing.utils.lease_overlap import validate_no_overlapping_leases
 from utility_billing.utility_billing.utils.price_list import apply_default_price_list, sales_order_price_list
+from utility_billing.utility_billing.utils.request_dimensions import fill_dimensions
 from utility_billing.utility_billing.utils.request_items import check_request_items
 from utility_billing.utility_billing.utils.request_party import customer_from_lead, fill_from_party, validate_party_type
+from utility_billing.utility_billing.utils.request_quotation import repoint_lead_quotations
 from utility_billing.utility_billing.utils.service_item import ensure_service_item
 from utility_billing.utility_billing.utils.site_survey import fill_survey_customer, survey_lead, survey_property
 
@@ -266,6 +268,7 @@ def make_customer(name):
 	frappe.db.set_value("Utility Service Request", name, "customer", customer_doc.name)
 	frappe.db.set_value("Utility Service Request", name, "customer_name", customer_doc.customer_name)
 	fill_survey_customer(name, customer_doc.name)
+	repoint_lead_quotations(doc, customer_doc.name)
 	return customer_doc.name
 
 
@@ -666,6 +669,7 @@ def create_sales_order_doc(
 	for item_data in items:
 		item_dict = item_data.copy()
 		so.append("items", item_dict)
+	fill_dimensions(so, usr)
 	so.insert()
 
 	_handle_auto_repeat(
@@ -743,6 +747,7 @@ def create_sales_invoice_doc(
 	for item_data in items:
 		item_dict = item_data.copy()
 		si.append("items", item_dict)
+	fill_dimensions(si, usr)
 	si.insert()
 
 	_handle_auto_repeat(
