@@ -31,9 +31,9 @@ The **Utility Service Request (USR)** Doctype is the core intake and workflow do
 ### 🔑 Core Information
 
 - **Request Type** (`request_type`): Define the type of utility request (e.g. new connection, disconnection, upgrade).
-- **Service Request From**: Specify source (Customer, Lead, Prospect).
-- **Party Name / Customer Name**: Link to CRM or new customer entry.
-- **NRC/Passport No.**: Identify the customer or tenant.
+- **Service Request From**: Specify source, a Customer or a Lead.
+- **Party Name**: The chosen customer or lead. **Customer Name** shows the customer's name on a Customer request, and **Lead Name** shows the lead's name on a Lead request.
+- **Territory** and **NRC/Passport No.**: Copied from the customer or lead, and read only when it has them. When a lead lacks them, enter them on the request: converting the lead to a customer uses them. A lead becomes a customer only through its Utility Service Request.
 
 ---
 
@@ -52,7 +52,7 @@ Each Utility Service Request can include multiple items tied to the contract, en
 
 The **Utility Bill Structure** provides a reusable billing configuration template that includes default items and rules for generating bills.
 
-> Link the **Utility Bill Structure** to the Utility Service Request to auto-populate item rows and configure billing behavior.
+> The **Utility Bill Structure** field is read only. Requests that already have one keep it, and their empty **Items** table is still filled from it when they are saved. New requests are billed through a **Bill Structure Assignment** instead.
 
 ## [![👉 Explore Utility Bill Structure](https://img.shields.io/badge/👉_Explore_Utility_Bill_Structure-6f42c1?style=for-the-badge&logo=readthedocs&logoColor=fff)](./Bill-Structure.md)
 
@@ -126,7 +126,7 @@ This section allows you to assign and manage multiple utility or rental properti
 
 ```mermaid
 graph TD
-    A["Customer / Lead / Prospect (CRM)"] --> B["Create Utility Service Request"]
+    A["Customer / Lead"] --> B["Create Utility Service Request"]
     B --> C["Create Customer"]
     C --> D["Site Survey"]
     D --> H["Create BOM"]
@@ -193,8 +193,9 @@ for you — there is no need to add it by hand:
 - Items you add by hand are left untouched; only property rows are managed.
 - The **Items** table is optional: a request can be saved without any items and
   they can be added later, on the request or on the Sales Order / Sales Invoice
-  built from it. When a **Utility Bill Structure** is set, its items still
-  populate the table automatically.
+  built from it. On an older request with a **Utility Bill Structure**, its
+  items still populate an empty table when the request is saved; the field is
+  read only.
 - The item carries its name, UOM, rate and description. The rate comes from
   the document's **Price List** when one is set, otherwise the item's standard
   rate.

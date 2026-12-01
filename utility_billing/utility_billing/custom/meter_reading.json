@@ -1,0 +1,18 @@
+{
+  "custom_fields": [],
+  "custom_perms": [],
+  "doctype": "Meter Reading",
+  "links": [],
+  "property_setters": [
+    {
+      "name": "Meter Reading-main-field_order",
+      "doc_type": "Meter Reading",
+      "doctype_or_field": "DocType",
+      "property": "field_order",
+      "property_type": "Data",
+      "value": "[\"workflow_state\", \"naming_series\", \"customer\", \"customer_name\", \"bill_structure_assignment\", \"warehouse\", \"column_break_qmhh\", \"date\", \"column_break_aiuo\", \"company\", \"property\", \"utility_service_request\", \"territory\", \"accounting_dimensions_section\", \"cost_center\", \"dimension_col_break\", \"project\", \"utility_property\", \"currency_and_price_list_section\", \"currency\", \"column_break_tssa\", \"price_list\", \"section_break_4qzn\", \"items\", \"rates\", \"calculation_details_section\", \"calculations\", \"amended_from\", \"more_info_tab\", \"tab_3_tab\"]",
+      "module": "Utility Billing"
+    }
+  ],
+  "sync_on_migrate": 1
+}

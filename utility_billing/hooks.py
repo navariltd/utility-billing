@@ -66,12 +66,14 @@ doctype_js = {
 	"Sales Invoice": "utility_billing/overrides/client/sales_invoice.js",
 	"Warranty Claim": "utility_billing/overrides/client/warranty_claim.js",
 	"BOM": "utility_billing/overrides/client/bom.js",
+	"Lead": "utility_billing/overrides/client/lead.js",
 }
 # doctype_js = {"Customer": "utility_billing/overrides/client/customer.js"}
 doctype_list_js = {
 	"Sales Order": "utility_billing/overrides/client/sales_order_list.js",
 	"Auto Repeat": "utility_billing/overrides/client/auto_repeat_list.js",
 	"Warranty Claim": "utility_billing/overrides/client/warranty_claim_list.js",
+	"Lead": "utility_billing/overrides/client/lead_list.js",
 }
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
@@ -231,6 +233,9 @@ doc_events = {
 	},
 	"Customer": {
 		"validate": ["utility_billing.utility_billing.utils.disconnection.check_status_not_set_by_hand"],
+	},
+	"Utility Service Request": {
+		"validate": ["utility_billing.utility_billing.utils.party_names.set_request_party_names"],
 	},
 	"Warranty Claim": {
 		"validate": [
