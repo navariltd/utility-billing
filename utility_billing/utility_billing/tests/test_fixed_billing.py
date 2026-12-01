@@ -80,7 +80,7 @@ def run_site_checks():
         # A non-metered formula must be recalculated for each month's day count.
         fy = frappe.db.get_value('Fiscal Year', {'year_start_date': ('<=', date), 'year_end_date': ('>=', date)}, 'name')
         label = 'Monthly Service ' + frappe.generate_hash(length=6)
-        structure = frappe.get_doc(dict(doctype='Utility Bill Structure', naming_series='UBS-.YYYY.-', fiscal_year=fy,
+        structure = frappe.get_doc(dict(doctype='Utility Bill Structure', name=label, fiscal_year=fy,
             company=assignment.company, items=[dict(item='Service Charge', calculation_type='Formula', formula='days_in_month * 10')])).insert()
         structure.submit()
         # The December draft above must block a change that would invalidate it.
@@ -95,7 +95,7 @@ def run_site_checks():
         frappe.db.rollback(save_point='fixed_billing_setup')
         assignment = frappe.get_doc('Utility Bill Structure Assignment', assignment_name)
         result = start_billing(assignment, date)
-        structure = frappe.get_doc(dict(doctype='Utility Bill Structure', naming_series='UBS-.YYYY.-', fiscal_year=fy,
+        structure = frappe.get_doc(dict(doctype='Utility Bill Structure', name='Monthly Service ' + frappe.generate_hash(length=6), fiscal_year=fy,
             company=assignment.company, items=[dict(item='Service Charge', calculation_type='Formula', formula='days_in_month * 10')])).insert()
         structure.submit()
         replacement_name = assignment.change_structure(structure.name, effective)

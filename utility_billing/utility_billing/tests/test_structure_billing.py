@@ -9,7 +9,7 @@ from utility_billing.utility_billing.tests import factories
 
 class TestStructureBilling(TestCase):
     def setUp(self):
-        self.structure = frappe.get_doc(dict(doctype='Utility Bill Structure', docstatus=1,
+        self.structure = frappe.get_doc(dict(doctype='Utility Bill Structure', name='Structure', docstatus=1,
             company='_Test Company', metered_billing=1, water_item='Water', sewerage_item='Sewer',
             bands=[dict(upper_limit=10, water_rate=10, sewerage_rate=5),
                    dict(min_qty=10, upper_limit=20, water_rate=8, sewerage_rate=4)], items=[]))
@@ -399,7 +399,7 @@ def run_integration_check():
         if not fy:
             year = getdate(date).year
             fy = frappe.get_doc(dict(doctype='Fiscal Year', year=str(year), year_start_date=f'{year}-01-01', year_end_date=f'{year}-12-31')).insert().name
-        structure = frappe.get_doc(dict(doctype='Utility Bill Structure', naming_series='UBS-.YYYY.-',
+        structure = frappe.get_doc(dict(doctype='Utility Bill Structure', name='Metered Check ' + suffix,
             fiscal_year=fy, company=company, metered_billing=1, water_item=items[0], sewerage_item=items[1],
             bands=[dict(item=items[0], upper_limit=10, rate=10), dict(item=items[0], min_qty=10, upper_limit=20, rate=8),
                    dict(item=items[1], upper_limit=10, rate=5), dict(item=items[1], min_qty=10, upper_limit=20, rate=4)],
@@ -421,7 +421,7 @@ def run_integration_check():
         assert order.net_total == 180
         fixed_customer = frappe.get_doc(dict(doctype='Customer', customer_name='Fixed Check ' + suffix, customer_type='Individual',
             **factories.party_details())).insert()
-        fixed = frappe.get_doc(dict(doctype='Utility Bill Structure', naming_series='UBS-.YYYY.-', fiscal_year=fy,
+        fixed = frappe.get_doc(dict(doctype='Utility Bill Structure', name='Fixed Check ' + suffix, fiscal_year=fy,
             company=company, items=[dict(item=items[0], amount=500, discount=10)])).insert()
         fixed.submit()
         fixed_assignment = frappe.get_doc(dict(doctype='Utility Bill Structure Assignment', customer=fixed_customer.name,
@@ -442,7 +442,7 @@ def run_integration_check():
             pass
         else:
             raise AssertionError('Duplicate monthly bill was accepted')
-        other_structure = frappe.get_doc(dict(doctype='Utility Bill Structure', naming_series='UBS-.YYYY.-', fiscal_year=fy,
+        other_structure = frappe.get_doc(dict(doctype='Utility Bill Structure', name='Other Fixed Check ' + suffix, fiscal_year=fy,
             company=company, items=[dict(item=items[1], calculation_type='Formula', formula='75 + days_in_month * 2')])).insert()
         other_structure.submit()
         from frappe.utils import add_months, add_days

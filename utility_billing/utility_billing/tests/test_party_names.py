@@ -56,7 +56,7 @@ class PartyNamesCase(FrappeTestCase):
         return frappe.get_doc(
             {
                 "doctype": "Utility Bill Structure",
-                "naming_series": "UBS-.YYYY.-",
+                "name": "_Test Party Names Structure",
                 "fiscal_year": fiscal_year,
                 "company": self.company,
                 "items": [{"item": STRUCTURE_ITEM, "amount": 250}],

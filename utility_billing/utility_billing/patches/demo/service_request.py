@@ -32,9 +32,10 @@ def insert_bill_structures() -> None:
                                   limit=1)
     fiscal_year = fiscal_years[0].name if fiscal_years else None
     
-    for structure in bill_structures:
+    for index, structure in enumerate(bill_structures, 1):
         doc = frappe.get_doc({
             "doctype": "Utility Bill Structure",
+            "name": structure.get("name") or f"Demo Bill Structure {index}",
             "fiscal_year": fiscal_year,
             "items": [],
             "company": structure.get("company", "Utility and Rental (Demo)"),

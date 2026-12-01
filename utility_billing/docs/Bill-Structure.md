@@ -16,7 +16,7 @@ The Utility Bill Structure acts as a **template** for recurring utility billing 
 
 ## ✅ How to Use
 
-1. Create a **Utility Bill Structure** with predefined utility items, amounts, and optional discounts.
+1. Create a **Utility Bill Structure** with predefined utility items, amounts, and optional discounts. Type its name when you create it, for example **Commercial Fixed**: the name is its ID and must be unique. When a tariff changes, create a new structure with a new name. Structures made before this keep their UBS IDs and can be renamed from the form's menu.
 2. Assign it to a customer with a **Bill Structure Assignment**.
 3. Older **Utility Service Requests** that link a structure keep it read only, and their empty Items table is filled from it on save.
 
