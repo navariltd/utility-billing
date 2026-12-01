@@ -54,10 +54,9 @@ graph TD
     B --> C["Create Customer"]
     C --> D["Create Site Survey"]
     D --> H["Create BOM"]
-    H --> G
     H --> F
     C --> F["Create Sales Order"]
-    C --> G["Create Sales Invoice"]
+    F --> G["Sales Invoice (from the Sales Order)"]
 ```
 
 [![👉 Explore Service Request](https://img.shields.io/badge/👉_Explore_Utility_Service_Request-6f42c1?style=for-the-badge&logo=readthedocs&logoColor=fff)](./Service-Request.md)

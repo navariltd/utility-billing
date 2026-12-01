@@ -7,6 +7,15 @@ const ITEM_PRICE_MAX_PERIODS = 120;
 const MONTHS_PER_FREQUENCY = { Monthly: 1, Quarterly: 3, "Half-yearly": 6, Yearly: 12 };
 
 frappe.ui.form.on("Utility Service Request", {
+	setup: function (frm) {
+		// No "+" on the Connections tab for these: they are not made from the request
+		frm.can_make_methods = {
+			Contract: () => false,
+			"Sales Invoice": () => false,
+			"Meter Reading": () => false,
+		};
+	},
+
 	refresh: async function (frm) {
 		frm.toggle_display("address_html", !frm.is_new());
 		frm.toggle_display("contact_html", !frm.is_new());
@@ -38,13 +47,11 @@ frappe.ui.form.on("Utility Service Request", {
 			frm.set_value("date", currentDate);
 		}
 
+		// Utility items, limited to the request type's items when its Issue Type lists any
 		frm.fields_dict["items"].grid.get_field("item_code").get_query = function () {
 			return {
-				filters: {
-					is_sales_item: 1,
-					is_utility_item: 1,
-					has_variants: 0,
-				},
+				query: "utility_billing.utility_billing.utils.request_items.request_item_query",
+				filters: { request_type: frm.doc.request_type },
 			};
 		};
 
@@ -1569,23 +1576,13 @@ async function addActionButtons(frm) {
 				__("Create"),
 			);
 		} else {
-			const contract = await frappe.db.get_value(
-				"Contract",
-				{ utility_service_request: frm.doc.name, docstatus: 1 },
-				"name",
-			);
-
 			const deposit = await frappe.db.get_value(
 				"Sales Order",
 				{ utility_service_request: frm.doc.name, docstatus: 1 },
 				"name",
 			);
 
-			const contractName = contract?.message?.name || null;
 			const depositName = deposit?.message?.name || null;
-			const canCreateContract =
-				!contractName &&
-				(!settings?.require_deposit_before_contract_creation || depositName);
 
 			const isItemPriceApproach =
 				frm.doc.requested_properties[0]?.rent_billing_approach === "Item Price";
@@ -1622,54 +1619,6 @@ async function addActionButtons(frm) {
 				__("Create"),
 			);
 
-			if (canCreateContract) {
-				frm.add_custom_button(
-					__("Contract"),
-					function () {
-						frappe.call({
-							method: "utility_billing.utility_billing.doctype.utility_service_request.utility_service_request.create_contract",
-							args: {
-								name: frm.doc.name,
-							},
-							callback: function (response) {
-								handle_response(response, __("Contract"), frm);
-								if (response && response.message) {
-									frappe.set_route("Form", "Contract", response.message);
-								}
-							},
-						});
-					},
-					__("Create"),
-				);
-			}
-			// With Require Signed Contract on, only a signed submitted Contract counts,
-			// matching the server check on the Sales Invoice.
-			const signedContractName = settings?.require_signed_contract
-				? (
-						await frappe.db.get_value(
-							"Contract",
-							{ utility_service_request: frm.doc.name, docstatus: 1, is_signed: 1 },
-							"name",
-						)
-					)?.message?.name || null
-				: contractName;
-			if (
-				(settings?.require_contract_before_sales_invoice_creation && signedContractName) ||
-				!settings?.require_contract_before_sales_invoice_creation
-			) {
-				frm.add_custom_button(
-					__("Sales Invoice"),
-					function () {
-						if (isItemPriceApproach) {
-							open_new_sales_document(frm, "Sales Invoice");
-							return;
-						}
-
-						showSalesDocumentModal(frm, "Sales Invoice", enableExtraRows);
-					},
-					__("Create"),
-				);
-			}
 		}
 	}
 

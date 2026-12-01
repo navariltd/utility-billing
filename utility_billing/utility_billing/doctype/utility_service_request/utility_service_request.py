@@ -14,6 +14,7 @@ from frappe.utils import add_days, add_months, get_last_day, getdate, nowdate
 from utility_billing.utility_billing.utils.bom import set_request_boms
 from utility_billing.utility_billing.utils.lease_overlap import validate_no_overlapping_leases
 from utility_billing.utility_billing.utils.price_list import apply_default_price_list, sales_order_price_list
+from utility_billing.utility_billing.utils.request_items import check_request_items
 from utility_billing.utility_billing.utils.request_party import customer_from_lead, fill_from_party, validate_party_type
 from utility_billing.utility_billing.utils.service_item import ensure_service_item
 from utility_billing.utility_billing.utils.site_survey import fill_survey_customer, survey_lead, survey_property
@@ -26,6 +27,7 @@ class UtilityServiceRequest(Document):
 	def validate(self):
 		validate_party_type(self)
 		self.validate_items()
+		check_request_items(self)
 		self.set_customer_if_needed()
 		fill_from_party(self)
 		apply_default_price_list(self)
@@ -38,6 +40,7 @@ class UtilityServiceRequest(Document):
 		# Re-run validation logic when updating after submission
 		self.validate_contract_dates()
 		self.validate_child_items()
+		check_request_items(self)
 		validate_no_overlapping_leases(self)
 
 	def before_submit(self):

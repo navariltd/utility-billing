@@ -132,7 +132,6 @@ graph TD
     D --> H["Create BOM"]
     H --> F["Sales Order"]
     F --> G["Sales Invoice"]
-    C --> G
 
 ```
 
@@ -152,7 +151,8 @@ graph TD
 
 ### 3️⃣ Contract & Meter Linkage
 
-- Auto-creates **Property Contract** for property leasing
+- The request has no **Create → Contract**: Contracts already linked to a
+  request stay as they are
 - Assigns **Meter Numbers** for utilities (auto-generated or manually linked)
 - Creates **Customer → Meter linkage**
 
@@ -171,15 +171,12 @@ dates and the price list. The document is completed and saved on its own form.
 
 ### 5️⃣ Sales Invoice & Payment
 
-![Sales Invoice Modal](./images/service_request_salesinvoice_modal.png)
+The request has no **Create → Sales Invoice**. Invoices are made from the
+Sales Order, with ERPNext's **Create → Sales Invoice** on the Sales Order, and
+carry the request from it.
 
-- Generates first invoice
-- Optional automatic billing setup for rent or utility usage
-- Escalation rules applied where needed
-
-As with the Sales Order, when **Rent Billing Approach** is **Item Price**,
-**Create → Sales Invoice** opens the standard **new Sales Invoice form**
-pre-filled from the request.
+The request's **Connections** tab still lists its Contracts, Sales Invoices and
+Meter Readings, without a **+** to make one from the request.
 
 ### 5️⃣ Property Items Are Added Automatically
 
