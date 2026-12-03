@@ -43,19 +43,15 @@ Each unit is independently managed for contracts, billing, and utilities.
 
 ### 🔌 **Utility Service Request Process**
 
-> 💡 **Contract is optional but required based on _Utility Billing Settings_.**  
+> 💡 **The request has no Create → Contract or Create → Sales Invoice.** Invoices are made from the Sales Order.  
 > 🧠 **Customer can be automatically created on submit**, depending on configuration in settings.
 
 ```mermaid
 graph TD
     A["Customer / Lead / Prospect (CRM)"] --> B["Create Service Request"]
     B --> C["Auto Create Customer on Submit (if enabled)"]
-    C --> F["Contract"]
-    C --> E["Create Sales Order (Deposit) - Optional/Required via Settings"]
-    E --> F
-    F --> G
-    C --> G["Create Sales Invoice (Rent)"]
-    E --> G
+    C --> E["Create Sales Order"]
+    E --> G["Sales Invoice (from the Sales Order)"]
     G --> H["Auto Repeat (Recurring Invoicing)"]
 ```
 
@@ -91,29 +87,17 @@ Directly from the service request:
 
 ---
 
-### 3️⃣ Create Property Contract
+### 3️⃣ Property Contract
 
-![Contract Screenshot](./images/contract.png)
-
-From an approved Service Request:
-
-- Draft a **Property Contract**
-- Define:
-  - Contract period
-  - Deposit terms
-- Link:
-  - Tenant (Customer)
-  - Unit(s)
-
-This contract manages the tenancy.
+The request no longer offers **Create → Contract**. Contracts already made
+from a request stay linked to it and keep their tenancy dates.
 
 ---
 
 ### 4️⃣ Sales Invoice (Recurring Rent)
 
-![Sales Invoice Modal](./images/service_request_salesinvoice_modal.png)
-
-Rent is billed based on the contract:
+Rent is invoiced from the Sales Order, with ERPNext's **Create → Sales
+Invoice** on the Sales Order:
 
 - 💼 Auto Repeat can auto-generate invoices
 - Supports:

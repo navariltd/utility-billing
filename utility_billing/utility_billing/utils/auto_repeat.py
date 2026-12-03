@@ -5,6 +5,8 @@ import frappe
 from frappe.query_builder import DocType
 from frappe.utils import add_days, cint, date_diff, getdate, today
 
+from utility_billing.utility_billing.utils.request_dimensions import fill_dimensions
+
 
 @frappe.whitelist()
 def cancel_auto_repeats_for_property(property_name: str) -> None:
@@ -214,6 +216,7 @@ def create_penalty_invoice(
 		invoice.utility_service_request = service_request
 		invoice.reference_invoice = original_invoice.name
 		invoice.is_penalty_invoice = 1
+		fill_dimensions(invoice, original_invoice)
 
 		invoice.insert(ignore_permissions=True)
 		if rule.submit_penalty_invoice:

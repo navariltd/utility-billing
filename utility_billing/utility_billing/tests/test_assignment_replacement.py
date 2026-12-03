@@ -1,6 +1,7 @@
 """Open-ended assignment transitions, using temporary records and no ERPNext fixtures."""
 import frappe
 from frappe.utils import add_days, add_months, get_first_day, getdate, nowdate
+from utility_billing.utility_billing.tests import factories
 
 
 def run_site_checks():
@@ -9,7 +10,7 @@ def run_site_checks():
     from utility_billing.utility_billing.utils.structure_billing import assignment_for_date
     try:
         customer = frappe.get_doc(dict(doctype='Customer', customer_name='Assignment verification ' + frappe.generate_hash(length=6),
-            customer_type='Individual', customer_group='Individual', territory='Kenya', default_price_list='Water Tariffs')).insert()
+            customer_type='Individual', customer_group='Individual', territory='Kenya', default_price_list='Water Tariffs', nrc_or_passport_no=factories.TEST_NRC)).insert()
         company = 'Mwangaza Water Services'
         old = frappe.get_doc(dict(doctype='Utility Bill Structure Assignment', customer=customer.name, company=company,
             utility_bill_structure='Residential Water Only', start_date=get_first_day(nowdate()))).insert()

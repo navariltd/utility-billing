@@ -3,12 +3,13 @@
 The link is optional. A request picked by hand must belong to the claim's or
 reading's customer. A reading takes its request from the Closed claims of its
 meters, only when every meter row's claims point to one request; it is never
-guessed from the customer alone.
+guessed from the customer alone. A Closed claim offers a new Bill Structure
+Assignment, and names the one already covering today before opening another.
 """
 
 import frappe
 from frappe import _
-from frappe.utils import today
+from frappe.utils import getdate, today
 
 from utility_billing.utility_billing.utils.utility_item_classifier import USR_DOCTYPE, USR_PROPERTY_DOCTYPE
 
@@ -154,10 +155,34 @@ def warranty_claim_defaults(utility_service_request: str) -> dict | None:
     }
 
 
-def meter_reading_offered(claim) -> bool:
-    """Return whether Create > Meter Reading is offered on a Warranty Claim.
+ASSIGNMENT_DOCTYPE = "Utility Bill Structure Assignment"
 
-    For a saved, Closed claim with a customer and a serial number.
+
+def covering_assignment(customer: str, company: str | None, utility_property: str | None, date=None) -> str | None:
+    """Return the submitted assignment covering ``date`` (today by default), or ``None``.
+
+    Scoped as the assignment's overlap check is: the same customer and company,
+    and the same property, a blank property matching only a blank one.
+    """
+    date = getdate(date or today())
+    for assignment in frappe.get_all(
+        ASSIGNMENT_DOCTYPE,
+        filters={"customer": customer, "company": company, "docstatus": 1},
+        fields=["name", "property", "start_date", "end_date"],
+    ):
+        if (assignment.property or "") != (utility_property or ""):
+            continue
+        if getdate(assignment.start_date) <= date and (not assignment.end_date or date <= getdate(assignment.end_date)):
+            return assignment.name
+    return None
+
+
+def assignment_offered(claim) -> bool:
+    """Return whether Create > Bill Structure Assignment is offered on a Warranty Claim.
+
+    For a saved claim that is Closed in the database, with a customer and a
+    serial number. An assignment already covering today does not stop it: the
+    form names that assignment and asks before opening another.
     """
     return bool(
         not claim.is_new()
@@ -168,85 +193,42 @@ def meter_reading_offered(claim) -> bool:
 
 
 @frappe.whitelist()
-def make_meter_reading(source_name: str):
-    """Return an unsaved Meter Reading for the meter of a Warranty Claim.
-
-    Prefilled with the claim's customer, property, request and one row with its
-    meter. The row's item is left for the user: the claim's item is the meter
-    hardware, not the billed item. The price list is the customer's default,
-    else its Customer Group's, as the Meter Reading form sets it.
+def claim_covering_assignment(source_name: str) -> str | None:
+    """Return the submitted assignment covering today for a saved claim's customer, company and property.
 
     Args:
         source_name: ``Warranty Claim`` name.
     """
     claim = frappe.get_doc(CLAIM_DOCTYPE, source_name)
     claim.check_permission("read")
-    if not meter_reading_offered(claim):
-        frappe.throw(_("A Meter Reading needs a saved, Closed Warranty Claim with a customer and a serial number."))
-
-    return build_meter_reading([claim])
+    if not claim.customer:
+        return None
+    return covering_assignment(claim.customer, claim.company, claim.get("utility_property"))
 
 
 @frappe.whitelist()
-def make_meter_reading_from_claims(source_name):
-    """Return one unsaved Meter Reading for the meters of several Warranty Claims.
+def make_bill_structure_assignment(source_name: str):
+    """Return an unsaved Bill Structure Assignment for the customer of a Warranty Claim.
 
-    The claims must all be Closed, have a serial number and share one customer.
-    One row per meter: two claims on one meter give one row. The request and
-    property are set only when every claim has the same one.
+    Prefilled with the claim's customer, company and property; the user picks
+    the Bill Structure and the dates. The assignment's own checks still refuse
+    one that overlaps another.
 
     Args:
-        source_name: ``Warranty Claim`` names, as a list or a JSON list.
+        source_name: ``Warranty Claim`` name.
     """
-    names = list(dict.fromkeys(frappe.parse_json(source_name) if isinstance(source_name, str) else source_name))
-    if not names:
-        frappe.throw(_("Select at least one Warranty Claim."))
-
-    claims = [frappe.get_doc(CLAIM_DOCTYPE, name) for name in names]
-    for claim in claims:
-        claim.check_permission("read")
-
-    refused = [claim.name for claim in claims if not meter_reading_offered(claim)]
-    if refused:
+    claim = frappe.get_doc(CLAIM_DOCTYPE, source_name)
+    claim.check_permission("read")
+    if not claim.serial_no:
+        frappe.throw(_("Choose the Serial No first."), title=_("Cannot Create Bill Structure Assignment"))
+    if not assignment_offered(claim):
         frappe.throw(
-            _("These Warranty Claims are not Closed or have no serial number: {0}.").format(", ".join(refused)),
-            title=_("Cannot Create Meter Reading"),
+            _("A Bill Structure Assignment is offered for a saved, Closed Warranty Claim with a customer."),
+            title=_("Cannot Create Bill Structure Assignment"),
         )
 
-    customers = sorted({claim.customer for claim in claims})
-    if len(customers) > 1:
-        frappe.throw(
-            _("The selected Warranty Claims belong to different customers ({0}). Select claims of one customer.").format(
-                ", ".join(customers)
-            ),
-            title=_("Cannot Create Meter Reading"),
-        )
-
-    return build_meter_reading(claims)
-
-
-def build_meter_reading(claims):
-    """Return an unsaved Meter Reading for claims of one customer, one row per meter."""
-    from utility_billing.utility_billing.doctype.meter_reading.meter_reading import get_customer_details
-
-    customer = get_customer_details(claims[0].customer)
-    reading = frappe.new_doc("Meter Reading")
-    reading.update(
-        {
-            "customer": claims[0].customer,
-            "customer_name": customer.customer_name,
-            "territory": customer.territory,
-            "price_list": customer.default_price_list,
-            "property": shared_value(claims, "utility_property"),
-            REQUEST_FIELD: shared_value(claims, REQUEST_FIELD),
-        }
+    assignment = frappe.new_doc(ASSIGNMENT_DOCTYPE)
+    assignment.update(
+        {"customer": claim.customer, "company": claim.company, "property": claim.get("utility_property")}
     )
-    for serial in dict.fromkeys(claim.serial_no for claim in claims):
-        reading.append("items", {"meter_number": serial})
-    return reading
-
-
-def shared_value(claims, fieldname: str):
-    """Return the value every claim has for ``fieldname``, or ``None`` when they differ or any is blank."""
-    values = {claim.get(fieldname) for claim in claims}
-    return values.pop() if len(values) == 1 else None
+    return assignment

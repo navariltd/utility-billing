@@ -10,6 +10,7 @@ from pypika import Order
 from ...utils.create_meter_reading_rates import create_meter_reading_rates
 from ...utils.disconnection import check_reading_customer
 from ...utils.previous_reading import check_reading_not_lower, previous_reading
+from ...utils.request_dimensions import fill_dimensions
 from ...utils.request_link import check_meters_of_customer, check_request_customer, request_from_claims
 
 
@@ -96,6 +97,11 @@ def create_sales_order(meter_reading):
 		if hasattr(meter_reading, field):
 			setattr(sales_order, field, getattr(meter_reading, field))
 
+	# The reading's property and request; the rest of the blanks from the request
+	if not sales_order.get("utility_property"):
+		sales_order.utility_property = meter_reading.get("property")
+	sales_order.utility_service_request = meter_reading.get("utility_service_request")
+
 	for rate in meter_reading.rates:
 		rate_dict = rate.as_dict()
 		rate_dict["delivery_date"] = nowdate()
@@ -120,6 +126,7 @@ def create_sales_order(meter_reading):
 			},
 		)
 
+	fill_dimensions(sales_order, sales_order.utility_service_request)
 	sales_order.insert()
 	AccountsController.append_taxes_from_item_tax_template(sales_order)
 	sales_order.save()

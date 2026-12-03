@@ -54,7 +54,7 @@ class DisconnectionCase(FrappeTestCase):
 
     def new_customer(self, customer_name):
         return frappe.get_doc(
-            {"doctype": "Customer", "customer_name": customer_name, "customer_type": "Individual"}
+            {"doctype": "Customer", "customer_name": customer_name, "customer_type": "Individual", **factories.party_details()}
         ).insert(ignore_permissions=True).name
 
     def status(self, customer=None):
@@ -384,6 +384,7 @@ class TestStatusByHand(DisconnectionCase):
                 "customer_name": "_Test Disconnection New Customer",
                 "customer_type": "Individual",
                 "custom_status": "Disconnected",
+                **factories.party_details(),
             }
         )
         self.assertRaises(frappe.ValidationError, customer.insert, ignore_permissions=True)

@@ -31,9 +31,9 @@ The **Utility Service Request (USR)** Doctype is the core intake and workflow do
 ### 🔑 Core Information
 
 - **Request Type** (`request_type`): Define the type of utility request (e.g. new connection, disconnection, upgrade).
-- **Service Request From**: Specify source (Customer, Lead, Prospect).
-- **Party Name / Customer Name**: Link to CRM or new customer entry.
-- **NRC/Passport No.**: Identify the customer or tenant.
+- **Service Request From**: Specify source, a Customer or a Lead.
+- **Party Name**: The chosen customer or lead. **Customer Name** shows the customer's name on a Customer request, and **Lead Name** shows the lead's name on a Lead request.
+- **Territory** and **NRC/Passport No.**: Copied from the customer or lead, and read only when it has them. When a lead lacks them, enter them on the request: converting the lead to a customer uses them. A lead becomes a customer only through its Utility Service Request.
 
 ---
 
@@ -52,7 +52,7 @@ Each Utility Service Request can include multiple items tied to the contract, en
 
 The **Utility Bill Structure** provides a reusable billing configuration template that includes default items and rules for generating bills.
 
-> Link the **Utility Bill Structure** to the Utility Service Request to auto-populate item rows and configure billing behavior.
+> The **Utility Bill Structure** field is read only. Requests that already have one keep it, and their empty **Items** table is still filled from it when they are saved. New requests are billed through a **Bill Structure Assignment** instead.
 
 ## [![👉 Explore Utility Bill Structure](https://img.shields.io/badge/👉_Explore_Utility_Bill_Structure-6f42c1?style=for-the-badge&logo=readthedocs&logoColor=fff)](./Bill-Structure.md)
 
@@ -126,13 +126,13 @@ This section allows you to assign and manage multiple utility or rental properti
 
 ```mermaid
 graph TD
-    A["Customer / Lead / Prospect (CRM)"] --> B["Create Utility Service Request"]
+    A["Customer / Lead"] --> B["Create Utility Service Request"]
     B --> C["Create Customer"]
     C --> D["Site Survey"]
     D --> H["Create BOM"]
-    H --> F["Sales Order"]
+    H --> Q["Quotation"]
+    Q --> F["Sales Order"]
     F --> G["Sales Invoice"]
-    C --> G
 
 ```
 
@@ -152,7 +152,8 @@ graph TD
 
 ### 3️⃣ Contract & Meter Linkage
 
-- Auto-creates **Property Contract** for property leasing
+- The request has no **Create → Contract**: Contracts already linked to a
+  request stay as they are
 - Assigns **Meter Numbers** for utilities (auto-generated or manually linked)
 - Creates **Customer → Meter linkage**
 
@@ -169,17 +170,62 @@ skips the modal and opens the standard **new Sales Order form**
 instead, pre-filled with the customer, the service request, the company, the
 dates and the price list. The document is completed and saved on its own form.
 
+#### Quotations
+
+**Create → Quotation** makes a draft **Quotation** from the request, before or
+after it is submitted, and opens it. The quotation goes to the request's
+customer, or to its lead when the lead is not a customer yet. It takes the
+request's items, quantities, rates, price list, currency, company, Territory
+and Utility Property. Edit the rates, validity and terms on the quotation and
+submit it yourself. A request may have several quotations; they are listed in
+its **Connections** tab.
+
+- When the request's **Issue Type** is ticked **Quotation after BOM** (for
+  example New Connection), the button appears only once the request's BOM is
+  complete. Other request types offer it as soon as the request is saved.
+- When the request converts its lead, the lead's quotations move to the new
+  customer.
+- A quotation made from a request keeps its party and request link. Its own
+  **Create → Sales Order**, and **Get Items From → Quotation** on a Sales Order
+  or Sales Invoice, are refused with "Create the Sales Order from Utility
+  Service Request …". Items, quantities, rates, validity, terms, **Set as
+  Lost** and **Cancel** work as usual.
+
+When the request has quotations, **Create → Sales Order** first lists them with
+their status, total and validity, and asks what to create the order from:
+
+- an **Open** or **Partially Ordered** quotation: **Continue** opens the
+  request's item dialog with the quotation's lines still to order. A stock
+  line without a warehouse takes the item's default warehouse for the company
+  (else its Item Group's or Brand's, else the company's Default Warehouse);
+  set any that are still blank, one row at a time. You may lower a quantity,
+  change the warehouse, delivery date or unit of a line, or delete a line, but
+  not change its item or add one, and the rate stays the quotation's when
+  **Selling Settings → Maintain Same Rate** is on. The quotation's items total
+  is shown beside the grid. **Create** makes a draft Sales Order linked to the
+  quotation and the request, with a delivery date a week out and the request's
+  Territory and Utility Property where blank. The dialog's **Property** is the
+  order's; lines keep their own unit. The quotation's payment terms are not
+  carried. Auto Repeat can be set up as in the usual dialog. Lines you leave
+  out stay on the quotation, which becomes **Partially Ordered**;
+- **the request**: always offered, and the usual route above. It is the
+  default when no quotation is **Open**.
+
+A draft quotation is listed with "Submit the quotation first". A **Lost**,
+**Expired** (past its Valid Till) or **Cancelled** quotation is listed with a
+warning and is never used: create the order from the request, and the
+quotation keeps its status. A request with no quotation goes straight to the
+usual route. Cancelling or amending a quotation that already has a submitted
+Sales Order is handled by ERPNext.
+
 ### 5️⃣ Sales Invoice & Payment
 
-![Sales Invoice Modal](./images/service_request_salesinvoice_modal.png)
+The request has no **Create → Sales Invoice**. Invoices are made from the
+Sales Order, with ERPNext's **Create → Sales Invoice** on the Sales Order, and
+carry the request from it.
 
-- Generates first invoice
-- Optional automatic billing setup for rent or utility usage
-- Escalation rules applied where needed
-
-As with the Sales Order, when **Rent Billing Approach** is **Item Price**,
-**Create → Sales Invoice** opens the standard **new Sales Invoice form**
-pre-filled from the request.
+The request's **Connections** tab still lists its Contracts, Sales Invoices and
+Meter Readings, without a **+** to make one from the request.
 
 ### 5️⃣ Property Items Are Added Automatically
 
@@ -193,8 +239,9 @@ for you — there is no need to add it by hand:
 - Items you add by hand are left untouched; only property rows are managed.
 - The **Items** table is optional: a request can be saved without any items and
   they can be added later, on the request or on the Sales Order / Sales Invoice
-  built from it. When a **Utility Bill Structure** is set, its items still
-  populate the table automatically.
+  built from it. On an older request with a **Utility Bill Structure**, its
+  items still populate an empty table when the request is saved; the field is
+  read only.
 - The item carries its name, UOM, rate and description. The rate comes from
   the document's **Price List** when one is set, otherwise the item's standard
   rate.

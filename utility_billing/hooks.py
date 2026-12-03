@@ -66,12 +66,14 @@ doctype_js = {
 	"Sales Invoice": "utility_billing/overrides/client/sales_invoice.js",
 	"Warranty Claim": "utility_billing/overrides/client/warranty_claim.js",
 	"BOM": "utility_billing/overrides/client/bom.js",
+	"Lead": "utility_billing/overrides/client/lead.js",
+	"Quotation": "utility_billing/overrides/client/quotation.js",
 }
 # doctype_js = {"Customer": "utility_billing/overrides/client/customer.js"}
 doctype_list_js = {
 	"Sales Order": "utility_billing/overrides/client/sales_order_list.js",
 	"Auto Repeat": "utility_billing/overrides/client/auto_repeat_list.js",
-	"Warranty Claim": "utility_billing/overrides/client/warranty_claim_list.js",
+	"Lead": "utility_billing/overrides/client/lead_list.js",
 }
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
@@ -232,11 +234,17 @@ doc_events = {
 	"Customer": {
 		"validate": ["utility_billing.utility_billing.utils.disconnection.check_status_not_set_by_hand"],
 	},
+	"Utility Service Request": {
+		"validate": ["utility_billing.utility_billing.utils.party_names.set_request_party_names"],
+	},
 	"Warranty Claim": {
 		"validate": [
 			"utility_billing.utility_billing.overrides.server.warranty_claim.validate",
 			"utility_billing.utility_billing.utils.previous_reading.check_opening_reading",
 		],
+	},
+	"Quotation": {
+		"before_validate": ["utility_billing.utility_billing.overrides.server.quotation.before_validate"],
 	},
 	"BOM": {
 		"before_insert": ["utility_billing.utility_billing.overrides.server.bom.before_insert"],
@@ -281,6 +289,13 @@ scheduler_events = {
 override_whitelisted_methods = {
 	"erpnext.selling.doctype.sales_order.sales_order.get_work_order_items": (
 		"utility_billing.utility_billing.overrides.server.sales_order.get_work_order_items"
+	),
+	# A quotation made from a request gets its Sales Order from the request
+	"erpnext.selling.doctype.quotation.quotation.make_sales_order": (
+		"utility_billing.utility_billing.overrides.server.quotation.make_sales_order"
+	),
+	"erpnext.selling.doctype.quotation.quotation.make_sales_invoice": (
+		"utility_billing.utility_billing.overrides.server.quotation.make_sales_invoice"
 	),
 }
 #

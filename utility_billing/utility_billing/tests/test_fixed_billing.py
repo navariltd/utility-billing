@@ -5,6 +5,7 @@ from unittest.mock import patch
 import frappe
 from frappe.utils import add_days, add_months, get_first_day, getdate, nowdate
 
+from utility_billing.utility_billing.tests import factories
 from utility_billing.utility_billing.utils.fixed_billing import fixed_structure
 
 
@@ -33,7 +34,8 @@ def run_site_checks():
         sample = frappe.get_doc('Utility Bill Structure Assignment', sample_name)
         date = nowdate()
         customer = frappe.get_doc(dict(doctype='Customer', customer_name='Billing verification ' + frappe.generate_hash(length=6),
-            customer_type='Individual', customer_group='Individual', territory='Kenya', default_price_list='Water Tariffs')).insert()
+            customer_type='Individual', customer_group='Individual', territory='Kenya', default_price_list='Water Tariffs',
+            nrc_or_passport_no=factories.TEST_NRC)).insert()
         assignment = frappe.get_doc(dict(doctype='Utility Bill Structure Assignment', customer=customer.name, company=sample.company,
             utility_bill_structure=sample.utility_bill_structure, start_date=get_first_day(date))).insert()
         assignment.submit()
@@ -78,7 +80,7 @@ def run_site_checks():
         # A non-metered formula must be recalculated for each month's day count.
         fy = frappe.db.get_value('Fiscal Year', {'year_start_date': ('<=', date), 'year_end_date': ('>=', date)}, 'name')
         label = 'Monthly Service ' + frappe.generate_hash(length=6)
-        structure = frappe.get_doc(dict(doctype='Utility Bill Structure', naming_series='UBS-.YYYY.-', fiscal_year=fy,
+        structure = frappe.get_doc(dict(doctype='Utility Bill Structure', name=label, fiscal_year=fy,
             company=assignment.company, items=[dict(item='Service Charge', calculation_type='Formula', formula='days_in_month * 10')])).insert()
         structure.submit()
         # The December draft above must block a change that would invalidate it.
@@ -93,7 +95,7 @@ def run_site_checks():
         frappe.db.rollback(save_point='fixed_billing_setup')
         assignment = frappe.get_doc('Utility Bill Structure Assignment', assignment_name)
         result = start_billing(assignment, date)
-        structure = frappe.get_doc(dict(doctype='Utility Bill Structure', naming_series='UBS-.YYYY.-', fiscal_year=fy,
+        structure = frappe.get_doc(dict(doctype='Utility Bill Structure', name='Monthly Service ' + frappe.generate_hash(length=6), fiscal_year=fy,
             company=assignment.company, items=[dict(item='Service Charge', calculation_type='Formula', formula='days_in_month * 10')])).insert()
         structure.submit()
         replacement_name = assignment.change_structure(structure.name, effective)

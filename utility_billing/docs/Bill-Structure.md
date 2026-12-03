@@ -10,15 +10,15 @@ This reduces repetitive data entry and ensures billing consistency across simila
 
 ## 📋 Purpose
 
-The Utility Bill Structure acts as a **template** for recurring utility billing formats. When a service provider initiates a **Utility Service Request**, this structure can be linked to automatically populate the necessary items, their amounts, and associated metadata like cost center and project.
+The Utility Bill Structure acts as a **template** for recurring utility billing formats. Customers are billed through it by a **Bill Structure Assignment**. On a **Utility Service Request** the **Utility Bill Structure** field is read only: requests that already have one keep it, and their empty Items table is filled from it, with cost center and project, when they are saved.
 
 ---
 
 ## ✅ How to Use
 
-1. Create a **Utility Bill Structure** with predefined utility items, amounts, and optional discounts.
-2. Link this structure to a **Utility Service Request**.
-3. Upon linking, all items and charges are auto-filled in the request.
+1. Create a **Utility Bill Structure** with predefined utility items, amounts, and optional discounts. Type its name when you create it, for example **Commercial Fixed**: the name is its ID and must be unique. When a tariff changes, create a new structure with a new name. Structures made before this keep their UBS IDs and can be renamed from the form's menu.
+2. Assign it to a customer with a **Bill Structure Assignment**.
+3. Older **Utility Service Requests** that link a structure keep it read only, and their empty Items table is filled from it on save.
 
 ---
 
@@ -104,9 +104,9 @@ Each item in the bill structure is defined in this child table.
 
 ## ⚙️ Automation Features
 
-When used within a **Utility Service Request**, the Utility Bill Structure:
+When an older **Utility Service Request** links it (the field is read only), the Utility Bill Structure:
 
-- Autofills billable utility items into the request
+- Autofills billable utility items into the request's empty Items table on save
 - Calculates totals and applies discounts
 - Enables standardized billing and streamlined sales workflows
 

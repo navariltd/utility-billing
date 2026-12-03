@@ -51,7 +51,8 @@ def execute():
 
     def customer(name):
         return ensure('Customer', name, dict(customer_name=name, customer_type='Individual',
-            customer_group='Individual', territory='Kenya', default_price_list=price_list)).name
+            customer_group='Individual', territory='Kenya', default_price_list=price_list,
+            nrc_or_passport_no='DEMO-NRC-' + frappe.scrub(name).upper())).name
 
     def assignment(person, structure, start, end=None, previous=None):
         existing = frappe.db.get_value('Utility Bill Structure Assignment',

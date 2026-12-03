@@ -37,9 +37,9 @@
       "is_virtual": 0,
       "label": "Utility Property",
       "length": 0,
-      "link_filters": null,
+      "link_filters": "[[\"Utility Property\",\"is_group\",\"=\",0]]",
       "mandatory_depends_on": null,
-      "modified": "2026-01-09 14:36:06.854567",
+      "modified": "2026-12-01 12:00:00.000000",
       "modified_by": "Administrator",
       "module": "Utility Billing",
       "name": "Warranty Claim-utility_property",
@@ -324,6 +324,16 @@
   "custom_perms": [],
   "doctype": "Warranty Claim",
   "links": [],
-  "property_setters": [],
+  "property_setters": [
+    {
+      "name": "Warranty Claim-main-field_order",
+      "doc_type": "Warranty Claim",
+      "doctype_or_field": "DocType",
+      "property": "field_order",
+      "property_type": "Data",
+      "value": "[\"naming_series\", \"status\", \"complaint_date\", \"item_code\", \"item_name\", \"description\", \"column_break0\", \"customer\", \"serial_no\", \"utility_property\", \"utility_service_request\", \"disconnection_request\", \"section_break_7\", \"complaint\", \"issue_details\", \"column_break1\", \"warranty_amc_status\", \"warranty_expiry_date\", \"amc_expiry_date\", \"resolution_section\", \"resolution_date\", \"opening_reading_set\", \"opening_reading\", \"resolved_by\", \"resolution_details\", \"contact_info\", \"customer_name\", \"contact_person\", \"contact_display\", \"contact_mobile\", \"contact_email\", \"territory\", \"customer_group\", \"col_break4\", \"customer_address\", \"address_display\", \"service_address\", \"more_info\", \"company\", \"col_break6\", \"complaint_raised_by\", \"from_company\", \"amended_from\"]",
+      "module": "Utility Billing"
+    }
+  ],
   "sync_on_migrate": 1
 }

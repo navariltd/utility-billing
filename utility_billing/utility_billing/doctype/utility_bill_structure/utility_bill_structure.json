@@ -1,12 +1,11 @@
 {
  "actions": [],
  "allow_rename": 1,
- "autoname": "naming_series:",
+ "autoname": "Prompt",
  "creation": "2025-04-16 12:44:28.416587",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
-  "naming_series",
   "fiscal_year",
   "company",
   "column_break_xsni",
@@ -41,12 +40,6 @@
    "print_hide": 1,
    "read_only": 1,
    "search_index": 1
-  },
-  {
-   "fieldname": "naming_series",
-   "fieldtype": "Select",
-   "label": "Naming Series",
-   "options": "UBS-.YYYY.-"
   },
   {
    "fieldname": "column_break_xsni",
@@ -178,11 +171,11 @@
    "link_fieldname": "utility_bill_structure"
   }
  ],
- "modified": "2026-11-19 00:00:38.363324",
+ "modified": "2026-12-02 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Utility Billing",
  "name": "Utility Bill Structure",
- "naming_rule": "By \"Naming Series\" field",
+ "naming_rule": "Set by user",
  "owner": "Administrator",
  "permissions": [
   {

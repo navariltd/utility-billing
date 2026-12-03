@@ -2,6 +2,15 @@ frappe.ui.form.on("Utility Bill Structure", {
 	async refresh(frm) {
 		calculate_overall_total(frm);
 
+		// Staff name a new structure; the name is its ID
+		if (frm.is_new() && frm.fields_dict.__newname) {
+			frm.set_df_property(
+				"__newname",
+				"description",
+				__("Must be unique, for example Commercial Fixed. For a new tariff, create a new structure with a new name."),
+			);
+		}
+
 		frm.fields_dict["items"].grid.get_field("item").get_query = function () {
 			return {
 				filters: {

@@ -42,7 +42,7 @@ class PreviousReadingCase(FrappeTestCase):
 
     def new_customer(self, customer_name):
         return frappe.get_doc(
-            {"doctype": "Customer", "customer_name": customer_name, "customer_type": "Individual"}
+            {"doctype": "Customer", "customer_name": customer_name, "customer_type": "Individual", **factories.party_details()}
         ).insert(ignore_permissions=True).name
 
     def serial(self, serial_no):

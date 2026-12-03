@@ -1,0 +1,18 @@
+{
+  "custom_fields": [],
+  "custom_perms": [],
+  "doctype": "Utility Service Request",
+  "links": [],
+  "property_setters": [
+    {
+      "name": "Utility Service Request-main-field_order",
+      "doc_type": "Utility Service Request",
+      "doctype_or_field": "DocType",
+      "property": "field_order",
+      "property_type": "Data",
+      "value": "[\"workflow_state\", \"section_break_cpzx\", \"naming_series\", \"customer_type\", \"request_type\", \"column_break_nqzi\", \"date\", \"customer_group\", \"territory\", \"property\", \"column_break_wxld\", \"company\", \"tax_id\", \"nrcpassport_no\", \"accounting_dimensions_section\", \"cost_center\", \"column_break_vjsy\", \"project\", \"currency_and_price_list_section\", \"currency\", \"column_break_tviv\", \"price_list\", \"section_break_jqrx\", \"items\", \"section_break_asmx\", \"amended_from\", \"tab_6_tab\", \"section_break_lpoa\", \"connection_size\", \"pipes_typedistance\", \"column_break_bfhu\", \"water_network\", \"column_break_omtp\", \"location\", \"address_and_contacts_tab\", \"section_break_ywar\", \"address_html\", \"column_break_kzdt\", \"contact_html\", \"terms_tab\", \"tc_name\", \"terms\", \"official_tab\", \"assessed_by\", \"checked_by\", \"approved_by\", \"verified_by\", \"posted_by\", \"column_break_bpqj\", \"date_assesed\", \"date_checked\", \"date_approved\", \"date_verified\", \"date_posted\", \"more_info_tab\", \"section_break_usdz\", \"request_status\", \"column_break_vdbu\", \"customer\", \"connections_tab\"]",
+      "module": "Utility Billing"
+    }
+  ],
+  "sync_on_migrate": 1
+}

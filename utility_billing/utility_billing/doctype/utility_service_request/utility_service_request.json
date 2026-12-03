@@ -13,6 +13,8 @@
   "service_request_from",
   "party_name",
   "customer_name",
+  "lead_name",
+  "utility_property",
   "column_break_nqzi",
   "date",
   "customer_group",
@@ -23,7 +25,6 @@
   "nrcpassport_no",
   "accounting_dimensions_section",
   "cost_center",
-  "utility_property",
   "dimension_col_break",
   "project",
   "currency_and_price_list_section",
@@ -341,7 +342,7 @@
    "fieldname": "service_request_from",
    "fieldtype": "Link",
    "label": "Service Request From",
-   "link_filters": "[[\"DocType\",\"name\",\"in\", [\"Customer\", \"Lead\", \"Prospect\", \"CRM Deal\"]]]",
+   "link_filters": "[[\"DocType\",\"name\",\"in\", [\"Customer\", \"Lead\"]]]",
    "options": "DocType",
    "reqd": 1
   },
@@ -366,7 +367,8 @@
    "fieldtype": "Link",
    "label": "Utility Bill Structure",
    "options": "Utility Bill Structure",
-   "search_index": 1
+   "search_index": 1,
+   "read_only": 1
   },
   {
    "fieldname": "payment_terms_section",
@@ -458,7 +460,22 @@
    "fieldname": "customer_name",
    "fieldtype": "Data",
    "label": "Customer Name",
+   "read_only": 1,
+   "depends_on": "eval:doc.service_request_from=='Customer'"
+  },
+  {
+   "depends_on": "eval:doc.service_request_from=='Lead'",
+   "fieldname": "lead_name",
+   "fieldtype": "Data",
+   "label": "Lead Name",
    "read_only": 1
+  },
+  {
+   "fieldname": "utility_property",
+   "fieldtype": "Link",
+   "label": "Utility Property",
+   "link_filters": "[[\"Utility Property\",\"is_group\",\"=\",0]]",
+   "options": "Utility Property"
   },
   {
    "fieldname": "column_break_yzlm",
@@ -507,18 +524,12 @@
    "fieldtype": "Table",
    "label": "Fulfilment Terms",
    "options": "Contract Fulfilment Checklist"
-  },
-  {
-   "fieldname": "utility_property",
-   "fieldtype": "Link",
-   "label": "Utility Property",
-   "options": "Utility Property"
   }
  ],
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-10-22 10:18:17.917893",
+ "modified": "2026-12-02 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Utility Billing",
  "name": "Utility Service Request",
@@ -585,7 +596,7 @@
  ],
  "row_format": "Dynamic",
  "search_fields": "party_name,customer_group,territory,request_type,nrcpassport_no",
- "show_title_field_in_link": 1,
+ "show_title_field_in_link": 0,
  "sort_field": "creation",
  "sort_order": "DESC",
  "states": [],
