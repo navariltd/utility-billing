@@ -36,7 +36,11 @@
   "default_parent_cost_centers",
   "deferred_posting_section",
   "enable_deferred_posting",
-  "deferred_accounts"
+  "deferred_accounts",
+  "branding_section",
+  "app_title",
+  "branding_column",
+  "app_logo"
  ],
  "fields": [
   {
@@ -234,6 +238,34 @@
    "fieldtype": "Table",
    "label": "Deferred Accounts",
    "options": "Utility Deferred Account"
+  },
+  {
+   "fieldname": "branding_section",
+   "fieldtype": "Section Break",
+   "label": "Branding",
+   "description": "Shown in the apps screen, Desk sidebar and app switcher. Leave blank to use the defaults."
+  },
+  {
+   "fieldname": "app_title",
+   "fieldtype": "Data",
+   "label": "App Title",
+   "length": 80,
+   "reqd": 0,
+   "permlevel": 1,
+   "description": "Leave blank to use the original app title."
+  },
+  {
+   "fieldname": "branding_column",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "app_logo",
+   "fieldtype": "Attach Image",
+   "label": "App Logo",
+   "reqd": 0,
+   "permlevel": 1,
+   "make_attachment_public": 1,
+   "description": "Upload a public PNG, JPEG or WebP (max 2 MiB, 2048 x 2048 px). Square 256 x 256 recommended. Anyone with the URL can view it. Leave blank to restore the original logo. External links are not allowed."
   }
  ],
  "index_web_pages_for_search": 1,
@@ -289,6 +321,12 @@
    "print": 1,
    "read": 1,
    "role": "Property User"
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
   }
  ],
  "row_format": "Dynamic",
