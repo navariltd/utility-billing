@@ -3,6 +3,32 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import getdate, add_days
 
+DOCTYPE = 'Utility Bill Structure Assignment'
+
+
+def overlapping_assignments(customer, company, property, start_date, end_date=None, exclude=None):
+    """Return the submitted assignments whose period meets ``start_date`` to ``end_date``.
+
+    Scoped to the same customer, company and property, a blank property
+    matching only a blank one. A blank End Date is open ended.
+
+    Args:
+        customer: Customer name.
+        company: Company name.
+        property: Utility Property name, or blank for a customer level assignment.
+        start_date: Start of the period.
+        end_date: End of the period, or blank when open ended.
+        exclude: Assignment name to leave out, such as the one being validated.
+    """
+    others = frappe.get_all(DOCTYPE, filters={
+        'customer': customer, 'company': company, 'docstatus': 1,
+        'name': ('!=', exclude or ''),
+    }, fields=['name', 'property', 'start_date', 'end_date'])
+    return [other for other in others
+        if (other.property or '') == (property or '')
+        and getdate(other.start_date) <= getdate(end_date or '9999-12-31')
+        and getdate(start_date) <= getdate(other.end_date or '9999-12-31')]
+
 
 class UtilityBillStructureAssignment(Document):
     def validate(self):
@@ -18,14 +44,8 @@ class UtilityBillStructureAssignment(Document):
         if self.property and frappe.db.get_value('Utility Property', self.property, 'company') != self.company:
             frappe.throw(_('Property must belong to the assignment company.'))
         replacing = self.docstatus == 0 or getattr(self, '_action', None) == 'submit'
-        others = frappe.get_all(self.doctype, filters={
-            'customer': self.customer, 'company': self.company, 'docstatus': 1,
-            'name': ('!=', self.name or ''),
-        }, fields=['name', 'property', 'start_date', 'end_date'])
-        overlaps = [other for other in others
-            if (other.property or '') == (self.property or '')
-            and getdate(other.start_date) <= getdate(self.end_date or '9999-12-31')
-            and getdate(self.start_date) <= getdate(other.end_date or '9999-12-31')]
+        overlaps = overlapping_assignments(self.customer, self.company, self.property,
+            self.start_date, self.end_date, exclude=self.name)
         if overlaps:
             candidate = overlaps[0]
             can_replace = (replacing and len(overlaps) == 1
