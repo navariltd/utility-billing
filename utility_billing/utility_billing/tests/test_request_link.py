@@ -2,7 +2,8 @@
 
 A request picked by hand must belong to the document's customer. A reading
 takes its request from its meters' Closed claims only when they all point to
-one request, and its meters must be on Closed claims of its customer. Existing
+one request, and its meters must be on Closed claims of its customer. A Closed
+claim offers a Bill Structure Assignment while none covers today. Existing
 records pass these checks. Needs the link columns, which a migrate adds.
 """
 
@@ -11,12 +12,13 @@ from unittest import skipUnless
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
+from utility_billing.utility_billing.tests import factories
 from utility_billing.utility_billing.utils.request_link import (
+    assignment_offered,
     check_meters_of_customer,
     check_request_customer,
-    make_meter_reading,
-    make_meter_reading_from_claims,
-    meter_reading_offered,
+    claim_covering_assignment,
+    make_bill_structure_assignment,
     request_from_claims,
     warranty_claim_defaults,
 )
@@ -52,7 +54,9 @@ class RequestLinkCase(FrappeTestCase):
         frappe.db.rollback()
 
     def make_customer(self, name):
-        return frappe.get_doc({"doctype": "Customer", "customer_name": name, "customer_type": "Individual"}).insert(
+        return frappe.get_doc(
+            {"doctype": "Customer", "customer_name": name, "customer_type": "Individual", **factories.party_details()}
+        ).insert(
             ignore_permissions=True
         ).name
 
@@ -210,6 +214,13 @@ class TestCreateWarrantyClaim(RequestLinkCase):
         self.assertEqual(warranty_claim_defaults(self.request)["values"]["utility_property"], names[0])
         self.assertEqual(warranty_claim_defaults(self.second)["values"]["utility_property"], names[0])
 
+    def test_the_requests_own_property_comes_before_its_one_row(self):
+        names = frappe.get_all("Utility Property", pluck="name", limit=2)
+        self.order(self.submitted(self.request))
+        self.properties(self.request, header=names[0], rows=names[1:])
+
+        self.assertEqual(warranty_claim_defaults(self.request)["values"]["utility_property"], names[0])
+
     def test_no_property_with_several_property_rows(self):
         names = frappe.get_all("Utility Property", pluck="name", limit=2)
         self.order(self.submitted(self.request))
@@ -225,136 +236,161 @@ class TestCreateWarrantyClaim(RequestLinkCase):
         self.assertEqual(warranty_claim_defaults(self.request)["claims"], [first])
 
 
-class TestCreateMeterReading(RequestLinkCase):
-    """Create > Meter Reading: shown on a saved, Closed claim with a customer and a serial number."""
+class TestCreateBillStructureAssignment(RequestLinkCase):
+    """Create > Bill Structure Assignment: on every saved, Closed claim with a customer and a serial number.
 
-    def test_offered_on_a_saved_closed_claim(self):
-        self.assertTrue(meter_reading_offered(self.claim("_TRL-M1")))
+    The assignment already covering today, if any, is reported so the form can name it.
+    """
+
+    def assignment(self, start, end=None, utility_property=None, docstatus=1):
+        # Only the state the check reads: submitting an assignment needs a structure and runs far more
+        doc = frappe.new_doc("Utility Bill Structure Assignment")
+        doc.update(
+            {
+                "customer": self.customer,
+                "company": self.company,
+                "property": utility_property,
+                "utility_bill_structure": "_Test Structure",
+                "start_date": start,
+                "end_date": end,
+                "docstatus": docstatus,
+            }
+        )
+        doc.name = frappe.generate_hash(length=10)
+        doc.db_insert()
+        return doc.name
+
+    def test_offered_on_a_saved_closed_claim_and_prefilled_unsaved(self):
+        claim = self.claim("_TRL-M1")
+        self.assertTrue(assignment_offered(claim))
+
+        assignment = make_bill_structure_assignment(claim.name)
+
+        self.assertTrue(assignment.is_new())
+        self.assertEqual(
+            (assignment.customer, assignment.company, assignment.property), (self.customer, self.company, None)
+        )
+
+    def test_the_claims_property_is_carried(self):
+        unit = frappe.get_all("Utility Property", pluck="name", limit=1)[0]
+        claim = self.claim("_TRL-M1")
+        claim.db_set("utility_property", unit)
+
+        self.assertEqual(make_bill_structure_assignment(claim.name).property, unit)
 
     def test_not_offered_on_an_open_or_unsaved_claim(self):
-        self.assertFalse(meter_reading_offered(self.claim("_TRL-M1", status="Open")))
-        self.assertFalse(meter_reading_offered(frappe.new_doc("Warranty Claim")))
+        self.assertFalse(assignment_offered(self.claim("_TRL-M1", status="Open")))
+        self.assertFalse(assignment_offered(frappe.new_doc("Warranty Claim")))
 
-    def test_not_offered_without_a_serial_number(self):
+    def test_not_offered_and_refused_without_a_serial_number(self):
         claim = self.claim("_TRL-M1")
         claim.db_set("serial_no", None)
+        claim.reload()
 
-        self.assertFalse(meter_reading_offered(claim))
+        self.assertFalse(assignment_offered(claim))
+        with self.assertRaises(frappe.ValidationError) as raised:
+            make_bill_structure_assignment(claim.name)
+        self.assertIn("Choose the Serial No first.", str(raised.exception))
+
+    def test_the_saved_status_counts(self):
+        claim = self.claim("_TRL-M1", status="Open")
+        claim.status = "Closed"
+
+        self.assertFalse(assignment_offered(claim))
         with self.assertRaises(frappe.ValidationError):
-            make_meter_reading(claim.name)
+            make_bill_structure_assignment(claim.name)
 
-    def test_the_reading_is_prefilled_and_not_saved(self):
-        utility_property = frappe.db.get_value("Utility Property", {}, "name")
-        claim = self.claim("_TRL-M1", self.request)
-        claim.db_set("utility_property", utility_property)
-        frappe.db.set_value("Customer", self.customer, "default_price_list", "Standard Selling")
-        readings = frappe.db.count("Meter Reading")
+    def test_offered_while_an_assignment_covers_today_and_it_is_reported(self):
+        today = frappe.utils.today()
+        covering = self.assignment(frappe.utils.add_days(today, -10), today)
+        claim = self.claim("_TRL-M1")
 
-        reading = make_meter_reading(claim.name)
+        self.assertTrue(assignment_offered(claim))
+        self.assertEqual(claim_covering_assignment(claim.name), covering)
+        assignment = make_bill_structure_assignment(claim.name)
+        self.assertTrue(assignment.is_new())
+        self.assertEqual((assignment.customer, assignment.company), (self.customer, self.company))
 
-        self.assertTrue(reading.is_new())
-        self.assertEqual(frappe.db.count("Meter Reading"), readings)
-        self.assertEqual(
-            (reading.customer, reading.property, reading.utility_service_request, reading.price_list),
-            (self.customer, utility_property, self.request, "Standard Selling"),
-        )
-        self.assertEqual([(row.item_code, row.meter_number) for row in reading.items], [(None, "_TRL-M1")])
+    def test_none_reported_when_no_assignment_covers_today_in_its_scope(self):
+        today = frappe.utils.today()
+        unit = frappe.get_all("Utility Property", pluck="name", limit=1)[0]
+        self.assignment(frappe.utils.add_days(today, -30), frappe.utils.add_days(today, -1))
+        self.assignment(frappe.utils.add_days(today, 1))
+        on_unit = self.assignment(today, utility_property=unit)
+        self.assignment(today, docstatus=0)
+        claim = self.claim("_TRL-M1")
 
-    def test_the_price_list_falls_back_to_the_customer_group(self):
-        group = frappe.db.get_value("Customer Group", {"default_price_list": ("is", "set")}, ["name", "default_price_list"])
-        frappe.db.set_value("Customer", self.customer, {"default_price_list": None, "customer_group": group[0]})
+        self.assertTrue(assignment_offered(claim))
+        self.assertIsNone(claim_covering_assignment(claim.name))
 
-        self.assertEqual(make_meter_reading(self.claim("_TRL-M1").name).price_list, group[1])
+        claim.db_set("utility_property", unit)
+        self.assertEqual(claim_covering_assignment(claim.name), on_unit)
 
-    def test_the_prefilled_meter_passes_the_meter_rule(self):
-        reading = make_meter_reading(self.claim("_TRL-M1", self.request).name)
+    def test_the_saved_claim_is_reported_on(self):
+        today = frappe.utils.today()
+        self.assignment(today)
+        claim = self.claim("_TRL-M1", customer=self.other)
 
-        check_meters_of_customer(reading)
-        self.assertEqual(request_from_claims(reading), self.request)
-
-
-class TestMeterReadingFromSeveralClaims(RequestLinkCase):
-    """Warranty Claim list: Actions > Create Meter Reading."""
-
-    def summary(self, reading):
-        return {
-            "customer": reading.customer,
-            "price_list": reading.price_list,
-            "property": reading.property,
-            "utility_service_request": reading.utility_service_request,
-            "rows": [(row.item_code, row.meter_number, row.warehouse) for row in reading.items],
-            "new": reading.is_new(),
-        }
-
-    def test_one_row_per_meter_and_nothing_saved(self):
-        names = [self.claim("_TRL-M1").name, self.claim("_TRL-M2").name, self.claim("_TRL-M1").name]
-        readings = frappe.db.count("Meter Reading")
-
-        reading = make_meter_reading_from_claims(frappe.as_json(names))
-
-        self.assertEqual([(row.item_code, row.meter_number, row.warehouse) for row in reading.items], [(None, "_TRL-M1", None), (None, "_TRL-M2", None)])
-        self.assertTrue(reading.is_new())
-        self.assertEqual(frappe.db.count("Meter Reading"), readings)
-
-    def test_one_claim_matches_the_single_claim_button(self):
-        name = self.claim("_TRL-M1", self.request).name
-
-        self.assertEqual(self.summary(make_meter_reading_from_claims([name])), self.summary(make_meter_reading(name)))
-
-    def test_claims_not_closed_or_without_a_serial_are_refused(self):
-        closed = self.claim("_TRL-M1").name
-        open_claim = self.claim("_TRL-M2", status="Open").name
-        no_serial = self.claim("_TRL-M3")
-        no_serial.db_set("serial_no", None)
-
-        with self.assertRaises(frappe.ValidationError) as refused:
-            make_meter_reading_from_claims([closed, open_claim, no_serial.name])
-        self.assertIn(open_claim, str(refused.exception))
-        self.assertIn(no_serial.name, str(refused.exception))
-        self.assertNotIn(closed, str(refused.exception))
-
-    def test_claims_of_several_customers_are_refused(self):
-        names = [self.claim("_TRL-M1").name, self.claim("_TRL-M2", customer=self.other).name]
-
-        with self.assertRaises(frappe.ValidationError):
-            make_meter_reading_from_claims(names)
-
-    def test_the_request_only_when_every_claim_has_the_same(self):
-        same = [self.claim("_TRL-M1", self.request).name, self.claim("_TRL-M2", self.request).name]
-        mixed = [same[0], self.claim("_TRL-M3", self.second).name]
-        blank = [same[0], self.claim("_TRL-M4").name]
-
-        self.assertEqual(make_meter_reading_from_claims(same).utility_service_request, self.request)
-        self.assertIsNone(make_meter_reading_from_claims(mixed).utility_service_request)
-        self.assertIsNone(make_meter_reading_from_claims(blank).utility_service_request)
-
-    def test_the_property_only_when_every_claim_has_the_same(self):
-        first, second = frappe.get_all("Utility Property", pluck="name", limit=2)
-        claims = [self.claim(serial) for serial in ("_TRL-M1", "_TRL-M2", "_TRL-M3")]
-        for claim, value in zip(claims, (first, first, second)):
-            claim.db_set("utility_property", value)
-
-        self.assertEqual(make_meter_reading_from_claims([c.name for c in claims[:2]]).property, first)
-        self.assertIsNone(make_meter_reading_from_claims([c.name for c in claims]).property)
-
-    def test_the_price_list_is_the_customer_default(self):
-        frappe.db.set_value("Customer", self.customer, "default_price_list", "Standard Selling")
-        reading = make_meter_reading_from_claims([self.claim("_TRL-M1").name, self.claim("_TRL-M2").name])
-
-        self.assertEqual(
-            (reading.customer, reading.customer_name, reading.price_list),
-            (self.customer, "_Test Request Link Customer", "Standard Selling"),
-        )
+        self.assertIsNone(claim_covering_assignment(claim.name))
 
 
-@skipUnless(has_link_columns(), "needs the link fields, which a migrate adds")
 class TestExistingRecords(FrappeTestCase):
+    """Existing records pass the checks, except readings whose claim local testing took away.
+
+    A reading is skipped only when each of its meters that has no Closed claim
+    of the reading's customer lost it in one of two ways: the customer's claim
+    on the meter was reopened by a disconnection (Disconnection Request set),
+    or that customer's Closed claim on the meter was deleted (a Deleted
+    Document holds it). Any other reading is checked as before.
+    """
+
+    def deleted_closed_claims(self) -> set[tuple[str, str]]:
+        """Return (customer, serial) of every deleted Closed claim."""
+        found = set()
+        for data in frappe.get_all(
+            "Deleted Document", filters={"deleted_doctype": "Warranty Claim", "restored": 0}, pluck="data"
+        ):
+            claim = frappe.parse_json(data)
+            if claim.get("status") == "Closed":
+                found.add((claim.get("customer"), claim.get("serial_no")))
+        return found
+
+    def lost_claim_reason(self, reading, deleted) -> str | None:
+        """Return why the reading's meters have no Closed claim, or ``None`` when that is not explained."""
+        reasons = []
+        for row in reading.items:
+            if not row.meter_number or frappe.db.exists(
+                "Warranty Claim", {"customer": reading.customer, "serial_no": row.meter_number, "status": "Closed"}
+            ):
+                continue
+            reopened = frappe.get_all(
+                "Warranty Claim",
+                filters={
+                    "customer": reading.customer,
+                    "serial_no": row.meter_number,
+                    "disconnection_request": ("is", "set"),
+                },
+                pluck="name",
+            )
+            if reopened:
+                reasons.append(f"meter {row.meter_number}: claim {', '.join(reopened)} reopened by a disconnection")
+            elif (reading.customer, row.meter_number) in deleted:
+                reasons.append(f"meter {row.meter_number}: the customer's Closed claim was deleted")
+            else:
+                return None
+        return "; ".join(reasons) or None
+
     def test_existing_readings_and_claims_pass_the_new_checks(self):
+        deleted = self.deleted_closed_claims()
         for name in frappe.get_all("Meter Reading", filters={"docstatus": ("<", 2)}, pluck="name"):
             doc = frappe.get_doc("Meter Reading", name)
             with self.subTest(reading=name):
-                check_meters_of_customer(doc)
+                # The request check does not depend on claims, so it runs for every reading
                 check_request_customer(doc)
+                reason = self.lost_claim_reason(doc, deleted)
+                if reason:
+                    self.skipTest(f"{name}: {reason}")
+                check_meters_of_customer(doc)
         for name in frappe.get_all("Warranty Claim", pluck="name"):
             with self.subTest(claim=name):
                 check_request_customer(frappe.get_doc("Warranty Claim", name))

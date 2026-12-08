@@ -2,19 +2,15 @@ frappe.ui.form.on("Warranty Claim", {
 	refresh: function (frm) {
 		set_serial_no_query(frm);
 		set_request_query(frm);
+		set_assignment_button(frm);
+	},
 
-		// The server checks the saved claim again and opens the reading unsaved
-		if (!frm.is_new() && !frm.is_dirty() && frm.doc.status === "Closed" && frm.doc.customer && frm.doc.serial_no) {
-			frm.add_custom_button(
-				__("Meter Reading"),
-				() =>
-					frappe.model.open_mapped_doc({
-						method: "utility_billing.utility_billing.utils.request_link.make_meter_reading",
-						frm: frm,
-					}),
-				__("Create"),
-			);
-		}
+	after_save: function (frm) {
+		set_assignment_button(frm);
+	},
+
+	status: function (frm) {
+		set_assignment_button(frm);
 	},
 
 	item_code: function (frm) {
@@ -76,4 +72,52 @@ function set_request_query(frm) {
 		query: "utility_billing.utility_billing.utils.request_link.customer_request_query",
 		filters: { customer: frm.doc.customer, utility_property: frm.doc.utility_property },
 	}));
+}
+
+/**
+ * Create > Bill Structure Assignment, the step after a claim is Closed.
+ *
+ * Shown for a saved Closed claim with a customer and a serial number, also
+ * while the form has unsaved changes; clicking then asks to save first. When an assignment already
+ * covers today for the customer, company and property, it is named and the user
+ * is asked before another opens. The server checks again.
+ */
+function set_assignment_button(frm) {
+	const label = __("Bill Structure Assignment");
+	frm.remove_custom_button(label, __("Create"));
+
+	if (frm.is_new() || frm.doc.status !== "Closed" || !frm.doc.customer || !frm.doc.serial_no) return;
+
+	frm.add_custom_button(label, () => new_bill_structure_assignment(frm), __("Create"));
+}
+
+async function new_bill_structure_assignment(frm) {
+	if (frm.is_dirty()) {
+		frappe.msgprint(__("Save the Warranty Claim first."));
+		return;
+	}
+
+	const covering = (
+		await frappe.call({
+			method: "utility_billing.utility_billing.utils.request_link.claim_covering_assignment",
+			args: { source_name: frm.doc.name },
+		})
+	).message;
+	const open = () =>
+		frappe.model.open_mapped_doc({
+			method: "utility_billing.utility_billing.utils.request_link.make_bill_structure_assignment",
+			frm: frm,
+		});
+	if (!covering) {
+		open();
+		return;
+	}
+
+	frappe.confirm(
+		__("Customer {0} already has Bill Structure Assignment {1} covering today. Create another?", [
+			frappe.utils.escape_html(frm.doc.customer),
+			frappe.utils.get_form_link("Utility Bill Structure Assignment", covering, true),
+		]),
+		open,
+	);
 }

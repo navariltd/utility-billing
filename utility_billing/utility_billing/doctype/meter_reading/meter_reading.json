@@ -9,11 +9,11 @@
  "field_order": [
   "naming_series",
   "customer",
+  "customer_name",
   "bill_structure_assignment",
   "warehouse",
   "column_break_qmhh",
   "date",
-  "customer_name",
   "column_break_aiuo",
   "company",
   "property",
@@ -64,6 +64,13 @@
    "search_index": 1
   },
   {
+   "fieldname": "customer_name",
+   "fieldtype": "Data",
+   "label": "Customer Name",
+   "read_only": 1,
+   "fetch_from": "customer.customer_name"
+  },
+  {
    "fieldname": "currency",
    "fieldtype": "Link",
    "label": "Currency",
@@ -80,12 +87,6 @@
    "in_list_view": 1,
    "label": "Date",
    "reqd": 1
-  },
-  {
-   "fieldname": "customer_name",
-   "fieldtype": "Data",
-   "label": "Customer Name",
-   "read_only": 1
   },
   {
    "fieldname": "territory",
@@ -225,7 +226,7 @@
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-11-16 16:11:06.041515",
+ "modified": "2026-12-01 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Utility Billing",
  "name": "Meter Reading",

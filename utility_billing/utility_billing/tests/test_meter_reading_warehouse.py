@@ -10,6 +10,7 @@ from frappe.tests.utils import FrappeTestCase
 from frappe.utils import today
 
 from utility_billing.utility_billing.doctype.meter_reading.meter_reading import set_row_warehouses
+from utility_billing.utility_billing.tests import factories
 
 ITEM = "_Test Reading Warehouse Item"
 PRICE_LIST = "_Test Reading Warehouse List"
@@ -40,7 +41,12 @@ class TestSavedReading(FrappeTestCase):
         self.currency = frappe.get_cached_value("Company", self.company, "default_currency")
         self.warehouses = frappe.get_all("Warehouse", filters={"company": self.company, "is_group": 0}, pluck="name", limit=2)
         self.customer = frappe.get_doc(
-            {"doctype": "Customer", "customer_name": "_Test Reading Warehouse", "customer_type": "Individual"}
+            {
+                "doctype": "Customer",
+                "customer_name": "_Test Reading Warehouse",
+                "customer_type": "Individual",
+                **factories.party_details(),
+            }
         ).insert(ignore_permissions=True).name
         if not frappe.db.exists("Price List", PRICE_LIST):
             frappe.get_doc(

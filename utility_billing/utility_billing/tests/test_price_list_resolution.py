@@ -41,7 +41,7 @@ class PriceListCase(FrappeTestCase):
     def setUp(self):
         # Looked up by name, so it also works where customers are named by series
         self.customer = frappe.db.get_value("Customer", {"customer_name": CUSTOMER}) or frappe.get_doc(
-            {"doctype": "Customer", "customer_name": CUSTOMER, "customer_type": "Individual"}
+            {"doctype": "Customer", "customer_name": CUSTOMER, "customer_type": "Individual", **factories.party_details()}
         ).insert(ignore_permissions=True).name
         self._ensure_price_lists()
         self.settings_before = frappe.db.get_single_value("Utility Billing Settings", "default_price_list")
@@ -153,7 +153,12 @@ class TestNoRequirementAndNoCustomerWrite(PriceListCase):
 
     def test_a_customer_made_from_a_lead_gets_no_price_list(self):
         lead = frappe.get_doc(
-            {"doctype": "Lead", "first_name": "_Test Price List Lead", "company_name": "_Test Price List Lead Co"}
+            {
+                "doctype": "Lead",
+                "first_name": "_Test Price List Lead",
+                "company_name": "_Test Price List Lead Co",
+                **factories.party_details(),
+            }
         ).insert(ignore_permissions=True)
         request = frappe.new_doc("Utility Service Request")
         request.update({"service_request_from": "Lead", "party_name": lead.name, "price_list": CUSTOMER_LIST})

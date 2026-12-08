@@ -3,12 +3,13 @@
  "name": "Utility Bill Structure Assignment",
  "module": "Utility Billing",
  "creation": "2026-11-15 15:10:46.921373",
- "modified": "2026-11-19 00:14:59.601220",
+ "modified": "2026-12-01 11:00:00.000000",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "engine": "InnoDB",
  "field_order": [
   "customer",
+  "customer_name",
   "company",
   "property",
   "utility_bill_structure",
@@ -26,6 +27,13 @@
    "options": "Customer",
    "reqd": 1,
    "in_list_view": 1
+  },
+  {
+   "fetch_from": "customer.customer_name",
+   "fieldname": "customer_name",
+   "fieldtype": "Data",
+   "label": "Customer Name",
+   "read_only": 1
   },
   {
    "fieldname": "company",

@@ -14,6 +14,10 @@ from frappe.utils import add_days, add_months, get_last_day, getdate, nowdate
 from utility_billing.utility_billing.utils.bom import set_request_boms
 from utility_billing.utility_billing.utils.lease_overlap import validate_no_overlapping_leases
 from utility_billing.utility_billing.utils.price_list import apply_default_price_list, sales_order_price_list
+from utility_billing.utility_billing.utils.request_dimensions import fill_dimensions
+from utility_billing.utility_billing.utils.request_items import check_request_items
+from utility_billing.utility_billing.utils.request_party import customer_from_lead, fill_from_party, validate_party_type
+from utility_billing.utility_billing.utils.request_quotation import repoint_lead_quotations
 from utility_billing.utility_billing.utils.service_item import ensure_service_item
 from utility_billing.utility_billing.utils.site_survey import fill_survey_customer, survey_lead, survey_property
 
@@ -23,8 +27,11 @@ class UtilityServiceRequest(Document):
 		load_address_and_contact(self)
 
 	def validate(self):
+		validate_party_type(self)
 		self.validate_items()
+		check_request_items(self)
 		self.set_customer_if_needed()
+		fill_from_party(self)
 		apply_default_price_list(self)
 		self.validate_contract_dates()
 		self.validate_child_items()
@@ -35,6 +42,7 @@ class UtilityServiceRequest(Document):
 		# Re-run validation logic when updating after submission
 		self.validate_contract_dates()
 		self.validate_child_items()
+		check_request_items(self)
 		validate_no_overlapping_leases(self)
 
 	def before_submit(self):
@@ -260,6 +268,7 @@ def make_customer(name):
 	frappe.db.set_value("Utility Service Request", name, "customer", customer_doc.name)
 	frappe.db.set_value("Utility Service Request", name, "customer_name", customer_doc.customer_name)
 	fill_survey_customer(name, customer_doc.name)
+	repoint_lead_quotations(doc, customer_doc.name)
 	return customer_doc.name
 
 
@@ -267,33 +276,11 @@ def create_customer(doc):
 	if doc.customer:
 		return frappe.get_doc("Customer", doc.customer)
 
-	from crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings import create_customer_in_erpnext
-	from erpnext.selling.doctype.quotation.quotation import (
-		create_customer_from_lead,
-		create_customer_from_prospect,
-	)
-
 	if doc.service_request_from == "Lead":
 		existing_customer = frappe.db.get_value("Customer", {"lead_name": doc.party_name}, "name")
 		if existing_customer:
 			return frappe.get_doc("Customer", existing_customer)
-		return create_customer_from_lead(doc.party_name, ignore_permissions=True)
-
-	elif doc.service_request_from == "Prospect":
-		existing_customer = frappe.db.get_value("Customer", {"prospect_name": doc.party_name}, "name")
-		if existing_customer:
-			return frappe.get_doc("Customer", existing_customer)
-		return create_customer_from_prospect(doc.party_name, ignore_permissions=True)
-
-	elif doc.service_request_from == "CRM Deal":
-		existing_customer = frappe.db.get_value("Customer", {"crm_deal": doc.party_name}, "name")
-		if not existing_customer:
-			deal = frappe.get_doc("CRM Deal", doc.party_name)
-			deal.status = "Won"
-			deal.save()
-			create_customer_in_erpnext(deal, None)
-		existing_customer = frappe.db.get_value("Customer", {"crm_deal": doc.party_name}, "name")
-		return frappe.get_doc("Customer", existing_customer)
+		return customer_from_lead(doc)
 
 	elif doc.service_request_from == "Customer":
 		return frappe.get_doc("Customer", doc.party_name)
@@ -682,6 +669,7 @@ def create_sales_order_doc(
 	for item_data in items:
 		item_dict = item_data.copy()
 		so.append("items", item_dict)
+	fill_dimensions(so, usr)
 	so.insert()
 
 	_handle_auto_repeat(
@@ -759,6 +747,7 @@ def create_sales_invoice_doc(
 	for item_data in items:
 		item_dict = item_data.copy()
 		si.append("items", item_dict)
+	fill_dimensions(si, usr)
 	si.insert()
 
 	_handle_auto_repeat(

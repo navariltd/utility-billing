@@ -71,6 +71,8 @@ def populate_bill(doc, assignment, structure, date):
                 if original[i].get(key):
                     values[key] = original[i].get(key)
         doc.append('items', values)
+    if assignment.property and not doc.get('utility_property'):
+        doc.utility_property = assignment.property
     doc.ignore_pricing_rule = 1
     doc.fixed_utility_bill = 1
     doc.bill_structure_assignment = assignment.name
