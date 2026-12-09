@@ -6,12 +6,15 @@
  "engine": "InnoDB",
  "field_order": [
   "set_assignment_details_section",
+  "assign_to",
   "utility_bill_structure",
   "start_date",
   "column_break_dates",
   "end_date",
   "company",
   "quick_filters_section",
+  "customer",
+  "column_break_customer",
   "territory",
   "column_break_group",
   "customer_group",
@@ -27,6 +30,14 @@
    "fieldname": "set_assignment_details_section",
    "fieldtype": "Section Break",
    "label": "Set Assignment Details"
+  },
+  {
+   "default": "Create new assignments",
+   "fieldname": "assign_to",
+   "fieldtype": "Select",
+   "label": "Assignment Mode",
+   "options": "Create new assignments\nReplace current assignments",
+   "reqd": 1
   },
   {
    "fieldname": "utility_bill_structure",
@@ -63,6 +74,16 @@
    "fieldname": "quick_filters_section",
    "fieldtype": "Section Break",
    "label": "Quick Filters"
+  },
+  {
+   "fieldname": "customer",
+   "fieldtype": "Link",
+   "label": "Customer",
+   "options": "Customer"
+  },
+  {
+   "fieldname": "column_break_customer",
+   "fieldtype": "Column Break"
   },
   {
    "fieldname": "territory",
@@ -115,7 +136,7 @@
  "hide_toolbar": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-08 09:00:00.000000",
+ "modified": "2026-12-09 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Utility Billing",
  "name": "Bulk Bill Structure Assignment",

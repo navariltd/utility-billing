@@ -112,6 +112,36 @@ def customer_request_query(doctype, txt, searchfield, start, page_len, filters):
     return query.run()
 
 
+def has_submitted_order(request) -> bool:
+    """Return whether a request offers Create > Warranty Claim and Create > Bill Structure Assignment.
+
+    For a submitted request with a customer and a submitted Sales Order linked
+    to it through ``Sales Order.utility_service_request``.
+
+    Args:
+        request: ``Utility Service Request`` document.
+    """
+    return bool(
+        request.docstatus == 1
+        and request.customer
+        and frappe.db.exists("Sales Order", {REQUEST_FIELD: request.name, "docstatus": 1})
+    )
+
+
+def request_claims(utility_service_request: str) -> list[str]:
+    """Return the request's Warranty Claims that are not Cancelled, oldest first.
+
+    Args:
+        utility_service_request: ``Utility Service Request`` name.
+    """
+    return frappe.get_all(
+        CLAIM_DOCTYPE,
+        filters={REQUEST_FIELD: utility_service_request, "status": ("!=", "Cancelled")},
+        pluck="name",
+        order_by="creation",
+    )
+
+
 @frappe.whitelist()
 def warranty_claim_defaults(utility_service_request: str) -> dict | None:
     """Return what Create > Warranty Claim on a request needs, or ``None`` when it is not offered.
@@ -130,21 +160,12 @@ def warranty_claim_defaults(utility_service_request: str) -> dict | None:
     """
     request = frappe.get_doc(USR_DOCTYPE, utility_service_request)
     request.check_permission("read")
-    if (
-        request.docstatus != 1
-        or not request.customer
-        or not frappe.db.exists("Sales Order", {REQUEST_FIELD: request.name, "docstatus": 1})
-    ):
+    if not has_submitted_order(request):
         return None
 
     properties = {row.utility_property for row in request.requested_properties if row.utility_property}
     return {
-        "claims": frappe.get_all(
-            CLAIM_DOCTYPE,
-            filters={REQUEST_FIELD: request.name, "status": ("!=", "Cancelled")},
-            pluck="name",
-            order_by="creation",
-        ),
+        "claims": request_claims(request.name),
         "values": {
             "customer": request.customer,
             "utility_property": request.get("utility_property")
@@ -232,3 +253,38 @@ def make_bill_structure_assignment(source_name: str):
         {"customer": claim.customer, "company": claim.company, "property": claim.get("utility_property")}
     )
     return assignment
+
+
+@frappe.whitelist()
+def bill_structure_assignment_defaults(utility_service_request: str) -> dict | None:
+    """Return what Create > Bill Structure Assignment on a request needs, or ``None`` when it is not offered.
+
+    Offered under the same condition as Create > Warranty Claim. The new
+    assignment takes the request's customer, company and Utility Property;
+    staff choose the Bill Structure and the dates.
+
+    Args:
+        utility_service_request: ``Utility Service Request`` name.
+
+    Returns:
+        ``{"claims": [...], "covering": ..., "values": {...}}``: the request's
+        Warranty Claims that are not Cancelled, the submitted assignment already
+        covering today for that customer, company and property, or ``None``,
+        and the new assignment's values.
+    """
+    request = frappe.get_doc(USR_DOCTYPE, utility_service_request)
+    request.check_permission("read")
+    if not has_submitted_order(request):
+        return None
+
+    values = {
+        "customer": request.customer,
+        "company": request.company,
+        "property": request.get("utility_property"),
+        REQUEST_FIELD: request.name,
+    }
+    return {
+        "claims": request_claims(request.name),
+        "covering": covering_assignment(values["customer"], values["company"], values["property"]),
+        "values": values,
+    }

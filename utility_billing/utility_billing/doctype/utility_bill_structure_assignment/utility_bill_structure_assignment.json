@@ -3,7 +3,7 @@
  "name": "Utility Bill Structure Assignment",
  "module": "Utility Billing",
  "creation": "2026-11-15 15:10:46.921373",
- "modified": "2026-12-01 11:00:00.000000",
+ "modified": "2026-12-09 09:00:00.000000",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "engine": "InnoDB",
@@ -12,6 +12,7 @@
   "customer_name",
   "company",
   "property",
+  "utility_service_request",
   "utility_bill_structure",
   "start_date",
   "end_date",
@@ -47,6 +48,12 @@
    "fieldtype": "Link",
    "label": "Property",
    "options": "Utility Property"
+  },
+  {
+   "fieldname": "utility_service_request",
+   "fieldtype": "Link",
+   "label": "Utility Service Request",
+   "options": "Utility Service Request"
   },
   {
    "fieldname": "utility_bill_structure",

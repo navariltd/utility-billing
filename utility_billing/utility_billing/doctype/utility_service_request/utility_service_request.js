@@ -13,9 +13,17 @@ frappe.ui.form.on("Utility Service Request", {
 			Contract: () => false,
 			"Sales Invoice": () => false,
 			"Meter Reading": () => false,
+			Customer: () => false,
 		};
-		// The Connections "+" for Quotation shows and presses Create > Quotation
-		frm.custom_make_buttons = { Quotation: "Quotation" };
+		// The Connections "+" for these shows and presses their Create button
+		frm.custom_make_buttons = {
+			Quotation: "Quotation",
+			"Utility Bill Structure Assignment": "Bill Structure Assignment",
+		};
+	},
+
+	dashboard_update(frm) {
+		show_lead_customer_badge(frm);
 	},
 
 	refresh: async function (frm) {
@@ -27,6 +35,7 @@ frappe.ui.form.on("Utility Service Request", {
 		if (frm.doc.docstatus === 0) fill_from_party(frm, false);
 
 		if (!frm.is_new()) {
+			show_lead_customer(frm);
 			frappe.contacts.render_address_and_contact(frm);
 			load_item_price_summary(frm);
 			frappe.call({
@@ -722,6 +731,85 @@ function new_warranty_claim(frm) {
 				open,
 			);
 		});
+}
+
+/**
+ * Open a new Bill Structure Assignment for the request's customer, company and Utility Property.
+ *
+ * When an assignment already covers today, name it and ask first. Nothing is created here.
+ */
+function new_bill_structure_assignment(frm) {
+	frappe
+		.call({
+			method: "utility_billing.utility_billing.utils.request_link.bill_structure_assignment_defaults",
+			args: { utility_service_request: frm.doc.name },
+		})
+		.then((response) => {
+			const defaults = response?.message;
+			if (!defaults) {
+				frappe.msgprint(
+					__("A Bill Structure Assignment needs a submitted request with a customer and a submitted Sales Order."),
+				);
+				return;
+			}
+
+			const open = () => frappe.new_doc("Utility Bill Structure Assignment", defaults.values);
+			const check_covering = () => {
+				if (!defaults.covering) {
+					open();
+					return;
+				}
+
+				frappe.confirm(
+					__("Customer {0} already has Bill Structure Assignment {1} covering today. Create another?", [
+						frappe.utils.escape_html(defaults.values.customer),
+						frappe.utils.get_form_link("Utility Bill Structure Assignment", defaults.covering, true),
+					]),
+					open,
+				);
+			};
+
+			if (defaults.claims?.length) {
+				check_covering();
+				return;
+			}
+
+			frappe.confirm(
+				__("This request has no warranty claim. Continue only for fixed charge customers."),
+				check_covering,
+			);
+		});
+}
+
+/**
+ * On a Lead request, name the customer the lead became at the top of the form.
+ */
+async function show_lead_customer(frm) {
+	frm.lead_customer = null;
+	if (frm.doc.service_request_from !== "Lead") return;
+
+	const customer =
+		frm.doc.customer ||
+		(
+			await frappe.call({
+				method: "utility_billing.utility_billing.utils.request_party.lead_customer",
+				args: { request: frm.doc.name },
+			})
+		).message;
+	if (!customer) return;
+
+	frm.lead_customer = customer;
+	frm.dashboard.set_headline(
+		__("Customer: {0}", [frappe.utils.get_form_link("Customer", customer, true)]),
+		"blue",
+	);
+	show_lead_customer_badge(frm);
+}
+
+// A customer found only through the lead is not in the request's Customer field, so Connections does not count it
+function show_lead_customer_badge(frm) {
+	if (frm.doc.customer || !frm.lead_customer || !frm.dashboard_data) return;
+	frm.dashboard.set_badge_count_for_internal_link("Customer", 0, 1, [frm.lead_customer]);
 }
 
 function update_contract_fields(frm, changed_field) {
@@ -1661,6 +1749,11 @@ async function addActionButtons(frm) {
 			// A submitted Sales Order linked to this request; the server checks it again
 			if (depositName) {
 				frm.add_custom_button(__("Warranty Claim"), () => new_warranty_claim(frm), __("Create"));
+				frm.add_custom_button(
+					__("Bill Structure Assignment"),
+					() => new_bill_structure_assignment(frm),
+					__("Create"),
+				);
 			}
 
 			if (settings?.disconnection_request_type && frm.doc.request_type === settings.disconnection_request_type) {

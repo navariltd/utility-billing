@@ -1,6 +1,10 @@
 frappe.ui.form.on('Utility Bill Structure Assignment', {
     async refresh(frm) {
         frm.set_query('utility_bill_structure', () => ({filters: {docstatus: 1, company: frm.doc.company}}));
+        frm.set_query('utility_service_request', () => ({
+            query: 'utility_billing.utility_billing.utils.request_link.customer_request_query',
+            filters: {customer: frm.doc.customer, utility_property: frm.doc.property},
+        }));
         if (frm.doc.docstatus === 1) {
             frm.add_custom_button(__('Change Bill Structure'), () => {
                 frappe.prompt([
