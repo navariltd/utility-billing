@@ -10,12 +10,14 @@ leaves Item Prices (keyed by item and customer) unable to tell the leases apart.
 
 import frappe
 from frappe import _
+from frappe.query_builder.functions import Min
 from frappe.utils import getdate
 
 from utility_billing.utility_billing.utils.release import contract_releases, owned_period
 
 USR_DOCTYPE = "Utility Service Request"
 ROW_DOCTYPE = "Contract Utility Property Item"
+CONTRACT_DOCTYPE = "Contract"
 
 
 def validate_no_overlapping_leases(doc) -> None:
@@ -73,6 +75,24 @@ def validate_no_overlapping_leases(doc) -> None:
 				)
 
 
+def cancelled_contract_requests():
+	"""Return a query for the requests whose Contracts are all cancelled.
+
+	Such a request holds no property and is not billed. A request without a
+	Contract, or with a draft or submitted one, is not returned.
+	"""
+	contract = frappe.qb.DocType(CONTRACT_DOCTYPE)
+
+	return (
+		frappe.qb.from_(contract)
+		.select(contract.utility_service_request)
+		.where(contract.utility_service_request.isnotnull())
+		.where(contract.utility_service_request != "")
+		.groupby(contract.utility_service_request)
+		.having(Min(contract.docstatus) == 2)
+	)
+
+
 def get_submitted_leases(utility_property: str, exclude: str | None = None) -> list[frappe._dict]:
 	"""Return the active leases of a property on submitted requests.
 
@@ -82,6 +102,7 @@ def get_submitted_leases(utility_property: str, exclude: str | None = None) -> l
 
 	A row released on its request's Contract holds the property up to and
 	including its Released On, and not at all without one (see ``release``).
+	A request whose Contracts are all cancelled holds nothing.
 
 	Returns:
 		One entry per active row with its ``service_request``, ``customer`` and
@@ -107,6 +128,7 @@ def get_submitted_leases(utility_property: str, exclude: str | None = None) -> l
 		.where(row.is_active == 1)
 		.where(request.docstatus == 1)
 		.where(request.name != (exclude or ""))
+		.where(request.name.notin(cancelled_contract_requests()))
 	).run(as_dict=True)
 
 	releases = contract_releases(entry.service_request for entry in rows)
