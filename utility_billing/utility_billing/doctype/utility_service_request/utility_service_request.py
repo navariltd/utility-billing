@@ -9,7 +9,7 @@ from erpnext.controllers.accounts_controller import AccountsController
 from frappe import _
 from frappe.contacts.address_and_contact import load_address_and_contact
 from frappe.model.document import Document
-from frappe.utils import add_days, add_months, get_last_day, getdate, nowdate
+from frappe.utils import add_days, add_months, cint, get_last_day, getdate, nowdate
 
 from utility_billing.utility_billing.utils.bom import set_request_boms
 from utility_billing.utility_billing.utils.lease_overlap import validate_no_overlapping_leases
@@ -30,6 +30,10 @@ from utility_billing.utility_billing.utils.site_survey import fill_survey_custom
 class UtilityServiceRequest(Document):
 	def onload(self):
 		load_address_and_contact(self)
+		self.set_onload(
+			"allow_create_contract_and_invoice",
+			cint(frappe.db.get_single_value("Utility Billing Settings", "allow_create_contract_and_invoice")),
+		)
 
 	@property
 	def lead_customer(self):

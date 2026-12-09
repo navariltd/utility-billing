@@ -10,13 +10,13 @@ frappe.ui.form.on("Utility Service Request", {
 	setup: function (frm) {
 		// No "+" on the Connections tab for these: they are not made from the request
 		frm.can_make_methods = {
-			Contract: () => false,
-			"Sales Invoice": () => false,
 			"Meter Reading": () => false,
 			Customer: () => false,
 		};
 		// The Connections "+" for these shows and presses their Create button
 		frm.custom_make_buttons = {
+			Contract: "Contract",
+			"Sales Invoice": "Sales Invoice",
 			Quotation: "Quotation",
 			"Utility Bill Structure Assignment": "Bill Structure Assignment",
 		};
@@ -1756,6 +1756,42 @@ async function addActionButtons(frm) {
 				);
 			}
 
+			if (frm.doc.__onload?.allow_create_contract_and_invoice) {
+				const contract = await frappe.db.get_value(
+					"Contract",
+					{ utility_service_request: frm.doc.name, docstatus: 1 },
+					"name",
+				);
+				const contractName = contract?.message?.name || null;
+				if (!contractName && (!settings?.require_deposit_before_contract_creation || depositName)) {
+					frm.add_custom_button(__("Contract"), () => create_contract(frm), __("Create"));
+				}
+
+				const signedContractName = settings?.require_signed_contract
+					? (
+							await frappe.db.get_value(
+								"Contract",
+								{ utility_service_request: frm.doc.name, docstatus: 1, is_signed: 1 },
+								"name",
+							)
+						)?.message?.name || null
+					: contractName;
+				if (!settings?.require_contract_before_sales_invoice_creation || signedContractName) {
+					frm.add_custom_button(
+						__("Sales Invoice"),
+						() => {
+							if (isItemPriceApproach) {
+								open_new_sales_document(frm, "Sales Invoice");
+								return;
+							}
+
+							showSalesDocumentModal(frm, "Sales Invoice", enableExtraRows);
+						},
+						__("Create"),
+					);
+				}
+			}
+
 			if (settings?.disconnection_request_type && frm.doc.request_type === settings.disconnection_request_type) {
 				add_disconnect_meter_button(frm);
 			}
@@ -2067,6 +2103,19 @@ async function add_quotation_button(frm, currentStatus) {
 			}),
 		__("Create"),
 	);
+}
+
+function create_contract(frm) {
+	frappe.call({
+		method: "utility_billing.utility_billing.doctype.utility_service_request.utility_service_request.create_contract",
+		args: { name: frm.doc.name },
+		callback: (response) => {
+			handle_response(response, __("Contract"), frm);
+			if (response?.message) {
+				frappe.set_route("Form", "Contract", response.message);
+			}
+		},
+	});
 }
 
 function handle_response(response, actionLabel, frm) {

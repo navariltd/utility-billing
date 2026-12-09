@@ -10,10 +10,12 @@ leaves Item Prices (keyed by item and customer) unable to tell the leases apart.
 
 import frappe
 from frappe import _
+from frappe.query_builder.functions import Min
 from frappe.utils import getdate
 
 USR_DOCTYPE = "Utility Service Request"
 ROW_DOCTYPE = "Contract Utility Property Item"
+CONTRACT_DOCTYPE = "Contract"
 
 
 def validate_no_overlapping_leases(doc) -> None:
@@ -71,8 +73,29 @@ def validate_no_overlapping_leases(doc) -> None:
 				)
 
 
+def cancelled_contract_requests():
+	"""Return a query for the requests that have Contracts, all of them cancelled.
+
+	Such a request no longer holds its properties. A request without a
+	Contract, or with a draft or submitted one, is not returned.
+	"""
+	contract = frappe.qb.DocType(CONTRACT_DOCTYPE)
+
+	return (
+		frappe.qb.from_(contract)
+		.select(contract.utility_service_request)
+		.where(contract.utility_service_request.isnotnull())
+		.where(contract.utility_service_request != "")
+		.groupby(contract.utility_service_request)
+		.having(Min(contract.docstatus) == 2)
+	)
+
+
 def get_submitted_leases(utility_property: str, exclude: str | None = None) -> list[frappe._dict]:
 	"""Return the active leases of a property on submitted requests.
+
+	A request whose Contracts are all cancelled no longer holds its properties.
+	A request without a Contract, or with a draft or submitted one, still does.
 
 	Args:
 		utility_property: ``Utility Property`` name.
@@ -102,6 +125,7 @@ def get_submitted_leases(utility_property: str, exclude: str | None = None) -> l
 		.where(row.is_active == 1)
 		.where(request.docstatus == 1)
 		.where(request.name != (exclude or ""))
+		.where(request.name.notin(cancelled_contract_requests()))
 	).run(as_dict=True)
 
 	return [

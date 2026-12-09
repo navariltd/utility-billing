@@ -24,7 +24,8 @@ The **Utility Billing Settings** Doctype centralizes critical configuration opti
 | **Create Customer from Utility Service Request on Submit** | Automatically creates a Customer when a Utility Service Request is submitted.                         |
 | **Enable Adding Extra Rows for SO/SI Creation**            | Allows extra table rows for complex billing structures when generating Sales Orders or Invoices.      |
 | **Enable Site Survey**                                     | Enables site surveys as part of the utility request process before generating contracts or documents. |
-| **Require Deposit Before Contract Creation**               | Was read by the request's **Create → Contract**, which is no longer offered, so it has no effect now. |
+| **Require Deposit Before Contract Creation**               | With **Allow Create Contract and Sales Invoice on Request** ticked, offers **Create → Contract** only once the request has a submitted Sales Order. |
+| **Allow Create Contract and Sales Invoice on Request**     | Shows **Create → Contract** and **Create → Sales Invoice** on a submitted Utility Service Request with a customer. Contract is offered while the request has no submitted Contract; Sales Invoice follows **Require Contract Before Sales Invoice Creation**. Off by default. |
 | **Require Contract Before Sales Invoice Creation**         | Blocks saving a Sales Invoice for a request unless the request has a submitted Contract.             |
 
 ---

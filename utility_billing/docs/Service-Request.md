@@ -114,6 +114,8 @@ This section allows you to assign and manage multiple utility or rental properti
 
   Links to a `Billing Adjustment Rule`, which determines how rates change over time (e.g., percentage-based rent increments or conditional adjustments).
 
+A property cannot be leased twice for the same dates: a request is refused when an active property row of another submitted request covers any of its days. A request whose Contracts are all cancelled no longer holds its properties, so a new request for them is allowed. A request with no Contract yet, or with a draft or submitted Contract, still holds them.
+
 ---
 
 ### 📬 Address & Contact
@@ -152,8 +154,11 @@ graph TD
 
 ### 3️⃣ Contract & Meter Linkage
 
-- The request has no **Create → Contract**: Contracts already linked to a
-  request stay as they are
+- **Create → Contract** and **Create → Sales Invoice** show only when
+  **Allow Create Contract and Sales Invoice on Request** is ticked in Utility
+  Billing Settings. Contract is offered while the request has no submitted
+  Contract; Sales Invoice follows **Require Contract Before Sales Invoice
+  Creation**. Contracts already linked to a request stay as they are
 - Assigns **Meter Numbers** for utilities (auto-generated or manually linked)
 - Creates **Customer → Meter linkage**
 
