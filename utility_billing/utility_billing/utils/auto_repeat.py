@@ -5,6 +5,7 @@ import frappe
 from frappe.query_builder import DocType
 from frappe.utils import add_days, cint, date_diff, getdate, today
 
+from utility_billing.utility_billing.utils.lease_overlap import cancelled_contract_requests
 from utility_billing.utility_billing.utils.request_dimensions import fill_dimensions
 
 
@@ -279,10 +280,11 @@ def create_item_price_sales_invoices():
 			"billing_day_of_month",
 		],
 	)
+	released = set(cancelled_contract_requests().run(pluck=True)) if rows else set()
 
 	for row in rows:
 		try:
-			if not row.item_code or not row.parent:
+			if not row.item_code or not row.parent or row.parent in released:
 				continue
 
 			if row.start_date and billing_date < getdate(row.start_date):

@@ -99,6 +99,39 @@ class TestReleaseEndedLeases(FrappeTestCase):
 		self.assertNotIn(PROPERTY, release_ended_leases())
 		self.assertEqual(self._status(), "Occupied")
 
+	def test_lease_whose_contracts_are_all_cancelled_does_not_keep_the_property(self):
+		self._lease(row_end=ENDED)
+		self._contract(self._lease(row_end=NOT_ENDED), docstatus=2)
+
+		self.assertIn(PROPERTY, release_ended_leases())
+		self.assertEqual(self._status(), "Available")
+
+	def test_lease_with_a_submitted_contract_still_keeps_the_property(self):
+		self._lease(row_end=ENDED)
+		request = self._lease(row_end=NOT_ENDED)
+		self._contract(request, docstatus=2)
+		self._contract(request, docstatus=1)
+
+		self.assertNotIn(PROPERTY, release_ended_leases())
+		self.assertEqual(self._status(), "Occupied")
+
+	def test_lease_without_a_contract_still_keeps_the_property(self):
+		self._lease(row_end=ENDED)
+		self._lease(row_end=NOT_ENDED)
+
+		self.assertNotIn(PROPERTY, release_ended_leases())
+		self.assertEqual(self._status(), "Occupied")
+
+	def _contract(self, request, docstatus):
+		"""Write a Contract of the request with the given docstatus."""
+		contract = frappe.new_doc("Contract")
+		contract.party_type = "Customer"
+		contract.party_name = CUSTOMER
+		contract.utility_service_request = request.name
+		contract.docstatus = docstatus
+		contract.name = frappe.generate_hash(length=10)
+		contract.db_insert()
+
 	def _lease(self, row_end, row_start=STARTED, header_end=None, is_active=1, docstatus=1):
 		"""Write a Utility Service Request leasing the test property."""
 		request = frappe.new_doc("Utility Service Request")

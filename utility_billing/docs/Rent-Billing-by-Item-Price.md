@@ -12,6 +12,11 @@ With the **Item Price** approach no Auto Repeat documents are created, so a
 single recurring document picks up the new rate automatically when it becomes
 valid.
 
+The daily Item Price billing job skips a request whose Contracts are all
+cancelled, as does the daily job that frees properties whose lease has ended.
+A request with no Contract, or with a draft or submitted one, is billed as
+before.
+
 ---
 
 ## 1. Property Service Item
