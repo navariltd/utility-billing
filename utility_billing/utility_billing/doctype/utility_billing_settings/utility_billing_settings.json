@@ -14,6 +14,7 @@
   "service_request_section",
   "enable_site_survey",
   "require_deposit_before_contract_creation",
+  "allow_create_contract_and_invoice",
   "require_contract_before_sales_invoice_creation",
   "require_signed_contract",
   "column_break_rmpo",
@@ -137,6 +138,13 @@
    "fieldname": "require_deposit_before_contract_creation",
    "fieldtype": "Check",
    "label": "Require Deposit Before Contract Creation"
+  },
+  {
+   "default": "0",
+   "description": "Shows Create > Contract and Create > Sales Invoice on the Utility Service Request.",
+   "fieldname": "allow_create_contract_and_invoice",
+   "fieldtype": "Check",
+   "label": "Allow Create Contract and Sales Invoice on Request"
   },
   {
    "default": "0",
@@ -265,7 +273,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-24 18:00:00.000000",
+ "modified": "2026-12-09 19:00:00.000000",
  "modified_by": "Administrator",
  "module": "Utility Billing",
  "name": "Utility Billing Settings",

@@ -43,7 +43,7 @@ Each unit is independently managed for contracts, billing, and utilities.
 
 ### 🔌 **Utility Service Request Process**
 
-> 💡 **The request has no Create → Contract or Create → Sales Invoice.** Invoices are made from the Sales Order.  
+> 💡 **Create → Contract and Create → Sales Invoice show only when Allow Create Contract and Sales Invoice on Request is ticked** in Utility Billing Settings. Otherwise invoices are made from the Sales Order.  
 > 🧠 **Customer can be automatically created on submit**, depending on configuration in settings.
 
 ```mermaid
@@ -89,8 +89,13 @@ Directly from the service request:
 
 ### 3️⃣ Property Contract
 
-The request no longer offers **Create → Contract**. Contracts already made
-from a request stay linked to it and keep their tenancy dates.
+With **Allow Create Contract and Sales Invoice on Request** ticked in Utility Billing Settings,
+a submitted request with a customer and no submitted Contract offers
+**Create → Contract**. The Contract takes the request's dates and property rows
+and links back through its **Utility Service Request** field. Submitting it
+still needs every active property to be **Available**. With the setting off,
+the button is hidden. Contracts already made from a request stay linked to it
+and keep their tenancy dates.
 
 ---
 
