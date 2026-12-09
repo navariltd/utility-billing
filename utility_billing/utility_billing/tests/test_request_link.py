@@ -15,6 +15,7 @@ from frappe.tests.utils import FrappeTestCase
 from utility_billing.utility_billing.tests import factories
 from utility_billing.utility_billing.utils.request_link import (
     assignment_offered,
+    bill_structure_assignment_defaults,
     check_meters_of_customer,
     check_request_customer,
     claim_covering_assignment,
@@ -332,6 +333,92 @@ class TestCreateBillStructureAssignment(RequestLinkCase):
         claim = self.claim("_TRL-M1", customer=self.other)
 
         self.assertIsNone(claim_covering_assignment(claim.name))
+
+
+class TestRequestCreatesBillStructureAssignment(RequestLinkCase):
+    """Create > Bill Structure Assignment on a request: under the same condition as Create > Warranty Claim."""
+
+    submitted = TestCreateWarrantyClaim.submitted
+    order = TestCreateWarrantyClaim.order
+    properties = TestCreateWarrantyClaim.properties
+    assignment = TestCreateBillStructureAssignment.assignment
+
+    def test_not_offered_for_a_draft_request(self):
+        self.order(self.request)
+
+        self.assertIsNone(bill_structure_assignment_defaults(self.request))
+        self.assertIsNone(warranty_claim_defaults(self.request))
+
+    def test_not_offered_without_a_submitted_sales_order(self):
+        self.submitted(self.request)
+        self.assertIsNone(bill_structure_assignment_defaults(self.request))
+
+        self.order(self.request, docstatus=0)
+        self.assertIsNone(bill_structure_assignment_defaults(self.request))
+        self.assertIsNone(warranty_claim_defaults(self.request))
+
+    def test_offered_with_a_submitted_sales_order_and_prefilled(self):
+        unit = frappe.get_all("Utility Property", pluck="name", limit=1)[0]
+        self.order(self.submitted(self.request))
+        self.properties(self.request, header=unit)
+
+        defaults = bill_structure_assignment_defaults(self.request)
+
+        self.assertIsNotNone(warranty_claim_defaults(self.request))
+        self.assertEqual(
+            defaults,
+            {
+                "claims": [],
+                "covering": None,
+                "values": {
+                    "customer": self.customer,
+                    "company": self.company,
+                    "property": unit,
+                    "utility_service_request": self.request,
+                },
+            },
+        )
+
+    def test_the_assignment_covering_today_is_reported(self):
+        today = frappe.utils.today()
+        self.order(self.submitted(self.request))
+        covering = self.assignment(frappe.utils.add_days(today, -10))
+
+        self.assertEqual(bill_structure_assignment_defaults(self.request)["covering"], covering)
+
+    def test_no_claim_warning_until_a_claim_that_is_not_cancelled(self):
+        self.order(self.submitted(self.request))
+        self.claim("_TRL-M2", self.request, status="Cancelled")
+        self.assertEqual(bill_structure_assignment_defaults(self.request)["claims"], [])
+
+        first = self.claim("_TRL-M1", self.request).name
+        self.assertEqual(bill_structure_assignment_defaults(self.request)["claims"], [first])
+
+    def test_the_assignment_is_in_the_requests_connections(self):
+        from frappe.desk.notifications import get_open_count
+
+        name = self.assignment(frappe.utils.today())
+        frappe.db.set_value("Utility Bill Structure Assignment", name, "utility_service_request", self.request)
+        items = [i for group in frappe.get_meta("Utility Service Request").get_dashboard_data().transactions for i in group["items"]]
+
+        self.assertIn("Utility Bill Structure Assignment", items)
+        found = get_open_count("Utility Service Request", self.request, ["Utility Bill Structure Assignment"])
+        self.assertEqual([d["count"] for d in found["count"]["external_links_found"]], [1])
+
+    def test_a_request_of_another_customer_is_refused_on_the_assignment(self):
+        assignment = frappe.get_doc(
+            {
+                "doctype": "Utility Bill Structure Assignment",
+                "customer": self.customer,
+                "company": self.company,
+                "utility_service_request": self.foreign,
+                "start_date": frappe.utils.today(),
+            }
+        )
+
+        with self.assertRaises(frappe.ValidationError) as raised:
+            assignment.validate()
+        self.assertIn("does not belong to customer", str(raised.exception))
 
 
 class TestExistingRecords(FrappeTestCase):

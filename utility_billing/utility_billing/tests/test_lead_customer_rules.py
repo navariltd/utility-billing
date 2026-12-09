@@ -14,7 +14,7 @@ from frappe.tests.utils import FrappeTestCase
 from utility_billing.utility_billing.doctype.utility_service_request.utility_service_request import make_customer
 from utility_billing.utility_billing.tests import factories
 from utility_billing.utility_billing.utils import disconnection
-from utility_billing.utility_billing.utils.request_party import get_party_values
+from utility_billing.utility_billing.utils.request_party import get_party_values, lead_customer
 
 NRC = "nrc_or_passport_no"
 OTHER_TERRITORY = "_Test Utility Territory Two"
@@ -196,3 +196,61 @@ class TestUnaffected(PartyCase):
                 customer.save(ignore_permissions=True)
 
         self.assertIn("cannot be set to Disconnected by hand", str(raised.exception))
+
+
+class TestLeadCustomerShown(PartyCase):
+    """The customer a request's lead became, shown on the request and in its Connections."""
+
+    def test_the_customer_set_at_conversion(self):
+        request = self.request("Lead", self.lead().name)
+        self.assertIsNone(lead_customer(request.name))
+
+        customer = make_customer(request.name)
+
+        self.assertEqual(frappe.db.get_value("Utility Service Request", request.name, "customer"), customer)
+        self.assertEqual(lead_customer(request.name), customer)
+
+    def test_a_customer_found_through_the_lead(self):
+        lead = self.lead()
+        request = self.request("Lead", lead.name)
+        converted = self.customer("_Test Rules Lead Customer", lead_name=lead.name)
+
+        self.assertFalse(frappe.db.get_value("Utility Service Request", request.name, "customer"))
+        self.assertEqual(lead_customer(request.name), converted.name)
+
+    def test_nothing_for_a_customer_request(self):
+        customer = self.customer()
+        self.assertIsNone(lead_customer(self.request("Customer", customer.name).name))
+
+    def test_details_show_the_customer_the_lead_became(self):
+        lead = self.lead()
+        request = self.request("Lead", lead.name)
+        details = frappe.get_doc("Utility Service Request", request.name).as_dict()
+        self.assertIsNone(details.lead_customer)
+        self.assertIsNone(details.lead_customer_name)
+
+        converted = self.customer("_Test Rules Lead Customer", lead_name=lead.name)
+        details = frappe.get_doc("Utility Service Request", request.name).as_dict()
+
+        self.assertEqual(details.lead_customer, converted.name)
+        self.assertEqual(details.lead_customer_name, converted.customer_name)
+        self.assertFalse(frappe.db.has_column("Utility Service Request", "lead_customer"))
+
+    def test_details_show_nothing_for_a_customer_request(self):
+        customer = self.customer()
+        details = frappe.get_doc("Utility Service Request", self.request("Customer", customer.name).name).as_dict()
+
+        self.assertIsNone(details.lead_customer)
+        self.assertIsNone(details.lead_customer_name)
+
+    def test_customer_is_in_the_connections_through_the_requests_customer(self):
+        from frappe.desk.notifications import get_open_count
+
+        request = self.request("Lead", self.lead().name)
+        customer = make_customer(request.name)
+        data = frappe.get_meta("Utility Service Request").get_dashboard_data()
+
+        self.assertEqual(data.internal_links.get("Customer"), "customer")
+        self.assertIn("Customer", [item for group in data.transactions for item in group["items"]])
+        found = get_open_count("Utility Service Request", request.name, ["Customer"])["count"]["internal_links_found"]
+        self.assertEqual([(d["doctype"], d["count"], d["names"]) for d in found], [("Customer", 1, [customer])])

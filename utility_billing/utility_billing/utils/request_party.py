@@ -99,3 +99,29 @@ def customer_from_lead(request):
     customer.flags.ignore_permissions = True
     customer.insert()
     return customer
+
+
+@frappe.whitelist()
+def lead_customer(request: str) -> str | None:
+    """Return the customer a Lead request's lead became, or ``None``.
+
+    The request's own Customer, set when it was submitted, else the customer
+    made from the lead some other way.
+
+    Args:
+        request: ``Utility Service Request`` name.
+    """
+    doc = frappe.get_doc(REQUEST_DOCTYPE, request)
+    doc.check_permission("read")
+    return converted_customer(doc)
+
+
+def converted_customer(request) -> str | None:
+    """Return the customer a Lead request's lead became, or ``None``.
+
+    Args:
+        request: ``Utility Service Request`` document.
+    """
+    if request.service_request_from != "Lead" or not request.party_name:
+        return None
+    return request.customer or frappe.db.get_value("Customer", {"lead_name": request.party_name}, "name")

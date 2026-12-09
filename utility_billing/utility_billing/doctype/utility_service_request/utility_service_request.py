@@ -16,7 +16,12 @@ from utility_billing.utility_billing.utils.lease_overlap import validate_no_over
 from utility_billing.utility_billing.utils.price_list import apply_default_price_list, sales_order_price_list
 from utility_billing.utility_billing.utils.request_dimensions import fill_dimensions
 from utility_billing.utility_billing.utils.request_items import check_request_items
-from utility_billing.utility_billing.utils.request_party import customer_from_lead, fill_from_party, validate_party_type
+from utility_billing.utility_billing.utils.request_party import (
+	converted_customer,
+	customer_from_lead,
+	fill_from_party,
+	validate_party_type,
+)
 from utility_billing.utility_billing.utils.request_quotation import repoint_lead_quotations
 from utility_billing.utility_billing.utils.service_item import ensure_service_item
 from utility_billing.utility_billing.utils.site_survey import fill_survey_customer, survey_lead, survey_property
@@ -25,6 +30,15 @@ from utility_billing.utility_billing.utils.site_survey import fill_survey_custom
 class UtilityServiceRequest(Document):
 	def onload(self):
 		load_address_and_contact(self)
+
+	@property
+	def lead_customer(self):
+		return converted_customer(self)
+
+	@property
+	def lead_customer_name(self):
+		customer = self.lead_customer
+		return frappe.db.get_value("Customer", customer, "customer_name") if customer else None
 
 	def validate(self):
 		validate_party_type(self)

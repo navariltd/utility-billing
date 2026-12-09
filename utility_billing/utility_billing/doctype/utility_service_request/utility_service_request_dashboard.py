@@ -1,7 +1,14 @@
 def get_data():
     return {
         "fieldname": "utility_service_request",
+        "internal_links": {"Customer": "customer"},
         "transactions": [
+            {
+                "label": "Customer",
+                "items": [
+                    "Customer",
+                ],
+            },
             {
                 "label": "Sales",
                 "items": [
@@ -27,6 +34,12 @@ def get_data():
                 "items": [
                     "Warranty Claim",
                     "Meter Reading",
+                ],
+            },
+            {
+                "label": "Billing",
+                "items": [
+                    "Utility Bill Structure Assignment",
                 ],
             },
             {

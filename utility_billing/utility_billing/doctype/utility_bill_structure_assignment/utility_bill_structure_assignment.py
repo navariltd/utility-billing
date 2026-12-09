@@ -24,16 +24,32 @@ def overlapping_assignments(customer, company, property, start_date, end_date=No
         'customer': customer, 'company': company, 'docstatus': 1,
         'name': ('!=', exclude or ''),
     }, fields=['name', 'property', 'start_date', 'end_date'])
-    return [other for other in others
-        if (other.property or '') == (property or '')
+    return [other for other in others if period_overlaps(other, property, start_date, end_date)]
+
+
+def period_overlaps(other, property, start_date, end_date=None) -> bool:
+    """Return whether assignment ``other`` has ``property`` and meets ``start_date`` to ``end_date``.
+
+    A blank property matches only a blank one, and a blank End Date is open ended.
+
+    Args:
+        other: Assignment row with ``property``, ``start_date`` and ``end_date``.
+        property: Utility Property name, or blank for a customer level assignment.
+        start_date: Start of the period.
+        end_date: End of the period, or blank when open ended.
+    """
+    return ((other.property or '') == (property or '')
         and getdate(other.start_date) <= getdate(end_date or '9999-12-31')
-        and getdate(start_date) <= getdate(other.end_date or '9999-12-31')]
+        and getdate(start_date) <= getdate(other.end_date or '9999-12-31'))
 
 
 class UtilityBillStructureAssignment(Document):
     def validate(self):
         if self.end_date and getdate(self.end_date) < getdate(self.start_date):
             frappe.throw(_('End Date must be on or after Start Date.'))
+        if self.get('utility_service_request'):
+            from ...utils.request_link import check_request_customer
+            check_request_customer(self)
         # Serialize date changes and replacement submissions for this customer.
         frappe.db.get_value('Customer', self.customer, 'name', for_update=True)
         structure = frappe.get_doc('Utility Bill Structure', self.utility_bill_structure)

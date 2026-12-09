@@ -1,5 +1,6 @@
 const RESULT_EVENT = "completed_bulk_bill_structure_assignment";
 const ASSIGNMENT_DOCTYPE = "Utility Bill Structure Assignment";
+const REPLACE = "Replace current assignments";
 
 frappe.ui.form.on("Bulk Bill Structure Assignment", {
 	setup(frm) {
@@ -12,7 +13,7 @@ frappe.ui.form.on("Bulk Bill Structure Assignment", {
 		frm.page.clear_indicator();
 		frm.set_intro(
 			__(
-				"Each assignment is customer level, with no Property. Customers whose assignment would overlap or be replaced are skipped.",
+				"Each assignment is customer level, with no Property. Replace current assignments ends each customer's current assignment the day before the Start Date.",
 			),
 			"blue",
 		);
@@ -26,8 +27,11 @@ frappe.ui.form.on("Bulk Bill Structure Assignment", {
 		});
 	},
 
+	assign_to: load_customers,
 	utility_bill_structure: load_customers,
 	start_date: load_customers,
+	end_date: load_customers,
+	customer: load_customers,
 	territory: load_customers,
 	customer_group: load_customers,
 	customer_type: load_customers,
@@ -67,45 +71,62 @@ function render_customers(frm, data) {
 	frm.set_df_property("quick_filters_section", "collapsible", 0);
 	frm.set_df_property("advanced_filters_section", "collapsible", 0);
 
+	const $wrapper = frm.get_field("customers_html").$wrapper;
+	if (!frm.customers_datatable) {
+		$wrapper.empty();
+		frm.$customer_message = $(`<p class="text-danger"></p>`).appendTo($wrapper);
+		frm.$customer_count = $(`<p class="text-muted small"></p>`).appendTo($wrapper);
+		const $table = $(`<div class="customer-wrapper"></div>`).appendTo($wrapper);
+		frm.$customer_notes = $(`<div class="text-muted small"></div>`).appendTo($wrapper);
+		frm.customers_datatable = new frappe.DataTable($table.get(0), {
+			columns: customer_columns(),
+			data: [],
+			checkboxColumn: true,
+			checkedRowStatus: false,
+			serialNoColumn: false,
+			dynamicRowHeight: true,
+			layout: "fluid",
+			cellHeight: 35,
+			disableReorderColumn: true,
+		});
+	}
+
 	const rows = data.customers.map((row) => [
 		row.customer,
 		row.customer_name,
 		row.territory,
 		row.customer_group,
-		assignments_text(row.assignments),
+		current_text(row.current),
 	]);
-	const no_data_message =
-		frm.doc.utility_bill_structure && frm.doc.start_date
-			? __("No enabled customers match the filters.")
-			: __("Select a Bill Structure and a Start Date.");
-
-	const $wrapper = frm.get_field("customers_html").$wrapper;
-	if (!frm.customers_datatable) {
-		$wrapper.empty();
-		frm.$customer_count = $(`<p class="text-muted small"></p>`).appendTo($wrapper);
-		const $table = $(`<div class="customer-wrapper"></div>`).appendTo($wrapper);
-		frm.customers_datatable = new frappe.DataTable($table.get(0), {
-			columns: customer_columns(),
-			data: rows,
-			checkboxColumn: true,
-			checkedRowStatus: false,
-			serialNoColumn: false,
-			dynamicRowHeight: true,
-			inlineFilters: true,
-			layout: "fluid",
-			cellHeight: 35,
-			noDataMessage: no_data_message,
-			disableReorderColumn: true,
-		});
-	} else {
-		frm.customers_datatable.rowmanager.checkMap = [];
-		frm.customers_datatable.options.noDataMessage = no_data_message;
-		frm.customers_datatable.refresh(rows, customer_columns());
-	}
+	frm.customers_datatable.rowmanager.checkMap = [];
+	frm.customers_datatable.options.noDataMessage = no_data_message(frm, data);
+	frm.customers_datatable.refresh(rows, customer_columns());
 	frm.customer_names = data.customers.map((row) => row.customer);
-	frm.$customer_count.text(
-		data.total ? __("Showing {0} of {1}", [data.customers.length, data.total]) : "",
-	);
+
+	frm.$customer_message.text(data.message || "");
+	frm.$customer_count.text(data.total ? __("Showing {0} of {1}", [data.customers.length, data.total]) : "");
+	const notes = [];
+	if (data.hidden) {
+		notes.push(__("{0} customers hidden because they cannot be assigned for these dates.", [data.hidden]));
+	}
+	if (data.replaceable) {
+		notes.push(
+			__("{0} customers have a current assignment. Switch Assignment Mode to Replace current assignments to replace it.", [
+				data.replaceable,
+			]),
+		);
+	}
+	frm.$customer_notes.html(notes.map((note) => `<p>${frappe.utils.escape_html(note)}</p>`).join(""));
+}
+
+function no_data_message(frm, data) {
+	if (data.message) return data.message;
+	if (!frm.doc.utility_bill_structure || !frm.doc.start_date) {
+		return __("Select a Bill Structure and a Start Date.");
+	}
+	return frm.doc.assign_to === REPLACE
+		? __("No customers with a current assignment to replace match the filters.")
+		: __("No customers without an assignment for these dates match the filters.");
 }
 
 function customer_columns() {
@@ -125,15 +146,13 @@ function customer_columns() {
 	}));
 }
 
-function assignments_text(assignments) {
-	return (assignments || [])
-		.map((row) => {
-			const text = `${row.name} (${row.utility_bill_structure})`;
-			return row.later
-				? __("Later: {0} from {1}", [text, frappe.datetime.str_to_user(row.start_date)])
-				: text;
-		})
-		.join(", ");
+function current_text(current) {
+	if (!current) return "";
+	const text = `${current.name} (${current.utility_bill_structure})`;
+	const end_date = frappe.datetime.str_to_user(current.end_date);
+	return current.replaced
+		? __("{0}, will end on {1}", [text, end_date])
+		: __("{0}, ended on {1}", [text, end_date]);
 }
 
 function assign_structure(frm) {
@@ -157,71 +176,90 @@ function assign_structure(frm) {
 		return;
 	}
 
-	frappe.confirm(
-		__("Assign Bill Structure {0} to {1} ticked customer(s)?", [
-			frappe.utils.escape_html(frm.doc.utility_bill_structure),
-			customers.length,
-		]),
-		() =>
-			frm
-				.call({
-					method: "bulk_assign",
-					doc: frm.doc,
-					args: { customers },
-					freeze: true,
-					freeze_message: __("Assigning Bill Structure"),
-				})
-				.then((r) => {
-					if (!r.message) return;
-					if (r.message.queued) {
-						frappe.show_alert({
-							message: __(
-								"Assigning {0} customers in the background. The result will show when it finishes.",
-								[r.message.count],
-							),
-							indicator: "blue",
-						});
-						return;
-					}
-					show_result(r.message);
-					load_customers(frm);
-				}),
+	frm.call({ method: "confirmation_message", doc: frm.doc, args: { count: customers.length } }).then((r) =>
+		frappe.confirm(r.message, () => bulk_assign(frm, customers)),
 	);
 }
 
+function bulk_assign(frm, customers) {
+	frm.call({
+		method: "bulk_assign",
+		doc: frm.doc,
+		args: { customers },
+		freeze: true,
+		freeze_message: __("Assigning Bill Structure"),
+	}).then((r) => {
+		if (!r.message) return;
+		if (r.message.queued) {
+			frappe.show_alert({
+				message: __("Assigning {0} customers in the background. The result will show when it finishes.", [
+					r.message.count,
+				]),
+				indicator: "blue",
+			});
+			return;
+		}
+		show_result(r.message);
+		load_customers(frm);
+	});
+}
+
 function show_result(result) {
-	const { created, skipped, failed } = result;
+	const created = result.created || [];
+	const replaced = result.replaced || [];
+	const skipped = result.skipped || [];
+	const failed = result.failed || [];
 	const escape = frappe.utils.escape_html;
-	const table = (rows, heading, cell) =>
-		`<table class="table table-bordered"><tr><th>${__("Customer")}</th><th>${heading}</th></tr>` +
-		rows.map((row) => `<tr><td>${escape(row.customer)}</td><td>${cell(row)}</td></tr>`).join("") +
+	const link = (name) => frappe.utils.get_form_link(ASSIGNMENT_DOCTYPE, name, true);
+	const table = (rows, headings, cells) =>
+		`<table class="table table-bordered"><tr><th>${__("Customer")}</th>` +
+		headings.map((heading) => `<th>${heading}</th>`).join("") +
+		"</tr>" +
+		rows
+			.map(
+				(row) =>
+					`<tr><td>${escape(row.customer)}</td>` +
+					cells(row)
+						.map((cell) => `<td>${cell}</td>`)
+						.join("") +
+					"</tr>",
+			)
+			.join("") +
 		"</table>";
 
-	let message = `<p>${__("Created: {0}. Skipped: {1}. Failed: {2}.", [
+	let message = `<p>${__("Created: {0}. Replaced: {1}. Skipped: {2}. Failed: {3}.", [
 		created.length,
+		replaced.length,
 		skipped.length,
 		failed.length,
 	])}</p>`;
 	if (created.length) {
-		message += table(created, __(ASSIGNMENT_DOCTYPE), (row) =>
-			frappe.utils.get_form_link(ASSIGNMENT_DOCTYPE, row.assignment, true),
-		);
+		message += table(created, [__(ASSIGNMENT_DOCTYPE)], (row) => [link(row.assignment)]);
+	}
+	if (replaced.length) {
+		message +=
+			`<p>${__("Replaced")}</p>` +
+			table(replaced, [__("New Assignment"), __("Replaced Assignment")], (row) => [
+				link(row.assignment),
+				link(row.replaced),
+			]);
 	}
 	if (skipped.length) {
-		message += `<p>${__("Skipped")}</p>` + table(skipped, __("Reason"), (row) => escape(row.reason));
+		message += `<p>${__("Skipped")}</p>` + table(skipped, [__("Reason")], (row) => [escape(row.reason)]);
 	}
 	if (failed.length) {
 		message +=
 			`<p>${__("Failed")}</p>` +
-			table(failed, __("Message"), (row) => escape(row.message)) +
+			table(failed, [__("Message")], (row) => [escape(row.message)]) +
 			`<p>${__("See {0} for details.", [
 				`<a href="/app/error-log?reference_doctype=${encodeURIComponent(ASSIGNMENT_DOCTYPE)}">${__("Error Log")}</a>`,
 			])}</p>`;
 	}
 
+	const done = created.length + replaced.length;
 	let title = __("Success");
 	let indicator = "green";
-	if (!created.length) {
+	if (!done) {
 		title = __("Failure");
 		indicator = "red";
 	} else if (skipped.length || failed.length) {
