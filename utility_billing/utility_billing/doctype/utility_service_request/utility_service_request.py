@@ -96,7 +96,7 @@ class UtilityServiceRequest(Document):
 
 		dimensions = response.get("dimensions", {})
 		for field, value in dimensions.items():
-			if hasattr(self, field):
+			if value and hasattr(self, field) and not self.get(field):
 				self.set(field, value)
 
 	def validate_contract_dates(self):

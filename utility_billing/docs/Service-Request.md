@@ -52,7 +52,9 @@ Each Utility Service Request can include multiple items tied to the contract, en
 
 The **Utility Bill Structure** provides a reusable billing configuration template that includes default items and rules for generating bills.
 
-> The **Utility Bill Structure** field is read only. Requests that already have one keep it, and their empty **Items** table is still filled from it when they are saved. New requests are billed through a **Bill Structure Assignment** instead.
+> The **Utility Bill Structure** field is editable, also on a submitted request. Picking a structure no longer replaces the **Items** table: on a draft request an empty **Items** table is filled with the structure's items, and a table that already has items, such as property rent rows or items added by hand, is left as it is. On a submitted request picking a structure never changes **Items**. The structure's **Cost Center** and **Project** are copied only where the request's are blank, and clearing the field changes nothing. The field does not bill the customer by itself: customers are billed through a **Bill Structure Assignment**, which is not created or changed by this field.
+>
+> A site that wants the field locked can make it read only again in **Customize Form**: open **Utility Service Request**, find **Utility Bill Structure** and tick **Read Only**.
 
 ## [![👉 Explore Utility Bill Structure](https://img.shields.io/badge/👉_Explore_Utility_Bill_Structure-6f42c1?style=for-the-badge&logo=readthedocs&logoColor=fff)](./Bill-Structure.md)
 
@@ -244,9 +246,8 @@ for you — there is no need to add it by hand:
 - Items you add by hand are left untouched; only property rows are managed.
 - The **Items** table is optional: a request can be saved without any items and
   they can be added later, on the request or on the Sales Order / Sales Invoice
-  built from it. On an older request with a **Utility Bill Structure**, its
-  items still populate an empty table when the request is saved; the field is
-  read only.
+  built from it. On a request with a **Utility Bill Structure**, its items
+  populate an empty table when the request is saved.
 - The item carries its name, UOM, rate and description. The rate comes from
   the document's **Price List** when one is set, otherwise the item's standard
   rate.
