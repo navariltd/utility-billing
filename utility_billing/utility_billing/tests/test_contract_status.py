@@ -271,7 +271,7 @@ class TestPropertyAvailability(ContractStatusCase):
 
 	def sign(self, contract):
 		contract.reload()
-		contract.is_signed = 1
+		fx.sign(contract)
 		contract.save(ignore_permissions=True)
 		contract.reload()
 
