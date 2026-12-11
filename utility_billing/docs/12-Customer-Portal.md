@@ -53,6 +53,8 @@ sees no property, invoice or reading.
   the booking they already made.
 - Tenants can change the dates, extend or cancel a pending or current booking.
   Signing the contract moves the unit from _Reserved_ to _Active_.
+- A booking whose contracts are all cancelled moves to history as _Expired_, and
+  its unit can be booked again.
 
 ## Invoices, orders and payments
 
