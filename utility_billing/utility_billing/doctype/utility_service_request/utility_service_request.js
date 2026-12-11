@@ -161,7 +161,7 @@ frappe.ui.form.on("Utility Service Request", {
 	},
 
 	utility_bill_structure(frm) {
-		if (!frm.doc.utility_bill_structure) return;
+		if (!frm.doc.utility_bill_structure || frm.doc.docstatus !== 0 || has_items(frm)) return;
 
 		frappe.call({
 			method: "utility_billing.utility_billing.doctype.utility_service_request.utility_service_request.get_utility_bill_structure_details",
@@ -170,6 +170,8 @@ frappe.ui.form.on("Utility Service Request", {
 				if (!r.message) return;
 
 				const { items, dimensions } = r.message;
+
+				if (has_items(frm)) return;
 
 				frm.clear_table("items");
 				(items || []).forEach((item) => {
@@ -181,7 +183,7 @@ frappe.ui.form.on("Utility Service Request", {
 				frm.refresh_field("items");
 
 				Object.entries(dimensions || {}).forEach(([key, value]) => {
-					if (frm.fields_dict[key]) {
+					if (value && frm.fields_dict[key] && !frm.doc[key]) {
 						frm.set_value(key, value);
 					}
 				});
@@ -498,6 +500,10 @@ function set_price_list_from_settings(frm) {
 			frm.set_value("price_list", settings.default_price_list);
 		}
 	});
+}
+
+function has_items(frm) {
+	return (frm.doc.items || []).some((row) => row.item_code);
 }
 
 /**

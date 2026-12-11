@@ -10,7 +10,7 @@ This reduces repetitive data entry and ensures billing consistency across simila
 
 ## 📋 Purpose
 
-The Utility Bill Structure acts as a **template** for recurring utility billing formats. Customers are billed through it by a **Bill Structure Assignment**. On a **Utility Service Request** the **Utility Bill Structure** field is read only: requests that already have one keep it, and their empty Items table is filled from it, with cost center and project, when they are saved.
+The Utility Bill Structure acts as a **template** for recurring utility billing formats. Customers are billed through it by a **Bill Structure Assignment**. On a **Utility Service Request** the **Utility Bill Structure** field is editable. Picking it no longer replaces the request's Items: only an empty Items table on a draft request is filled from it, and its cost center and project are copied only where the request's are blank. Setting it does not create a Bill Structure Assignment. A site can lock the field with **Customize Form** (**Read Only**).
 
 ---
 
@@ -104,7 +104,7 @@ Each item in the bill structure is defined in this child table.
 
 ## ⚙️ Automation Features
 
-When an older **Utility Service Request** links it (the field is read only), the Utility Bill Structure:
+When a **Utility Service Request** links it, the Utility Bill Structure:
 
 - Autofills billable utility items into the request's empty Items table on save
 - Calculates totals and applies discounts
