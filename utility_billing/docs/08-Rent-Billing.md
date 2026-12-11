@@ -136,6 +136,8 @@ so part of a lease can never be left unpriced.
   overlapping price are skipped and reported.
 - **Replace Existing Prices** only removes the prices generated for the same
   item, price list and customer; manually maintained prices are untouched.
+- The daily rent billing job and the daily lease end check skip a request whose
+  Contracts are all cancelled.
 
 ## If something does not work
 

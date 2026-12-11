@@ -14,6 +14,8 @@ even if the lease has not started yet.
 Under Item Price a row released on its Contract holds the property up to and
 including its Released On, and not at all without one (see ``release``), so the
 property can be booked from the day after.
+
+A request whose Contracts are all cancelled holds nothing.
 """
 
 from collections.abc import Iterable
@@ -22,6 +24,7 @@ import frappe
 from frappe.query_builder import DocType
 from frappe.utils import getdate, today
 
+from utility_billing.utility_billing.utils.lease_overlap import cancelled_contract_requests
 from utility_billing.utility_billing.utils.release import contract_releases, owned_period
 
 REQUEST_DOCTYPE = "Utility Service Request"
@@ -65,6 +68,7 @@ def get_live_leases(
 		.where(row.parenttype == REQUEST_DOCTYPE)
 		.where(row.is_active == 1)
 		.where(request.docstatus == 1)
+		.where(request.name.notin(cancelled_contract_requests()))
 	)
 
 	if names:

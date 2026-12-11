@@ -12,7 +12,8 @@ Statuses returned by :func:`derive_lease_status`:
 * ``Contract Draft``      – the Contract exists but is not submitted.
 * ``Awaiting Signature``  – the Contract is submitted but not signed.
 * ``Active``              – signed Contract with a live property allocation.
-* ``Expired``             – Contract inactive, or every allocation ended/released.
+* ``Expired``             – Contract inactive, every allocation ended/released, or
+  every Contract of the request cancelled.
 
 Under Item Price a row released on the Contract stays live up to and including
 its Released On (see ``release``), so a Contract set Inactive because every row
@@ -25,6 +26,7 @@ from collections.abc import Iterable
 import frappe
 from frappe.utils import cint, getdate, today
 
+from utility_billing.utility_billing.utils.lease_overlap import cancelled_contract_requests
 from utility_billing.utility_billing.utils.release import FIELD as RELEASED_ON
 from utility_billing.utility_billing.utils.release import (
 	contract_row_release,
@@ -97,6 +99,17 @@ def get_contracts_by_request(request_names: Iterable[str]) -> dict[str, dict]:
 	return by_request
 
 
+def get_cancelled_contract_requests(request_names: Iterable[str]) -> set[str]:
+	"""Return the given requests whose Contracts are all cancelled."""
+	names = list(dict.fromkeys(name for name in request_names or () if name))
+	if not names:
+		return set()
+
+	contract = frappe.qb.DocType(CONTRACT_DOCTYPE)
+
+	return set(cancelled_contract_requests().where(contract.utility_service_request.isin(names)).run(pluck=True))
+
+
 def get_contract_rows(contract_names: Iterable[str]) -> dict[str, list[dict]]:
 	"""Return the property rows of each Contract, grouped by Contract name."""
 	names = list(dict.fromkeys(name for name in contract_names or () if name))
@@ -123,6 +136,7 @@ def derive_lease_status(
 	contract: dict | None = None,
 	contract_rows: list[dict] | None = None,
 	reference_date: str | None = None,
+	contracts_cancelled: bool = False,
 ) -> str:
 	"""Derive the portal lease status of a request.
 
@@ -131,6 +145,7 @@ def derive_lease_status(
 		contract: Latest non-cancelled Contract of the request, if any.
 		contract_rows: Property rows of that Contract.
 		reference_date: Date used to detect expired allocations.
+		contracts_cancelled: Whether the request has Contracts, all cancelled.
 
 	Returns:
 		One of ``Draft``, ``Reserved``, ``Contract Draft``,
@@ -142,7 +157,7 @@ def derive_lease_status(
 		return CANCELLED
 
 	if not contract:
-		return RESERVED
+		return EXPIRED if contracts_cancelled else RESERVED
 
 	if cint(contract.get("docstatus")) == 0:
 		return CONTRACT_DRAFT
@@ -218,6 +233,7 @@ def decorate_service_requests(requests: list[dict]) -> list[dict]:
 
 	contracts = get_contracts_by_request(row["name"] for row in requests)
 	contract_rows = get_contract_rows(contract.get("name") for contract in contracts.values())
+	cancelled = get_cancelled_contract_requests(row["name"] for row in requests if row["name"] not in contracts)
 
 	for row in requests:
 		contract = contracts.get(row["name"])
@@ -225,6 +241,7 @@ def decorate_service_requests(requests: list[dict]) -> list[dict]:
 			row.get("docstatus"),
 			contract,
 			contract_rows.get(contract.get("name")) if contract else None,
+			contracts_cancelled=row["name"] in cancelled,
 		)
 		row["contract"] = contract.get("name") if contract else None
 		row["contract_status"] = contract.get("status") if contract else None

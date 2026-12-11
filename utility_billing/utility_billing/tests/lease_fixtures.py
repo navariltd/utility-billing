@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from unittest.mock import patch
 
 import frappe
+from frappe.utils import now_datetime
 
 from utility_billing.utility_billing.doctype.utility_service_request.utility_service_request import (
 	create_contract,
@@ -112,12 +113,21 @@ def make_contract(service_request: str, signed: bool = True, submit: bool = True
 	"""Make the request's Contract the way the form does, then sign and submit it."""
 	contract = frappe.get_doc("Contract", create_contract(service_request))
 	contract.contract_terms = contract.contract_terms or "Terms"
-	contract.is_signed = 1 if signed else 0
+	contract.is_signed = 0
+	if signed:
+		sign(contract)
 	contract.save(ignore_permissions=True)
 	if submit:
 		contract.submit()
 
 	return contract
+
+
+def sign(contract) -> None:
+	"""Mark a Contract signed, with the Signee and Signed On ERPNext requires."""
+	contract.is_signed = 1
+	contract.signee = contract.signee or CUSTOMER
+	contract.signed_on = contract.signed_on or now_datetime()
 
 
 def release_rows(contract, *indexes, released_on=None) -> None:

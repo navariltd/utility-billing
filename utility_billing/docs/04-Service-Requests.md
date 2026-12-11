@@ -103,6 +103,11 @@ Use the **Create** menu once the request is submitted:
   [Contracts](./06-Contracts.md).
 - **Property** — registers a unit you have not created yet.
 
+A request whose Contracts are all cancelled no longer holds its units. Another
+request can lease them for the same dates, the daily rent billing skips it and
+the daily lease end check ignores it. A request with no Contract, or with a draft
+or submitted one, still holds its units.
+
 ## Rent schedules for the whole lease
 
 When **Rent Billing Approach** is _Item Price_, use **Define → Item Prices** on a
