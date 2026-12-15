@@ -344,6 +344,11 @@ class TestUtilityBillingBranding(IntegrationTestCase):
 		doc.save()
 
 		portal_www = importlib.import_module("utility_billing.www.utility-billing")
-		ctx = portal_www.get_context(frappe._dict())
+		with (
+			patch("frappe.sessions.get", return_value={"sitename": frappe.local.site}),
+			patch("frappe.sessions.get_csrf_token", return_value="test-csrf"),
+			patch("frappe.db.commit"),
+		):
+			ctx = portal_www.get_context(frappe._dict())
 		self.assertIn("&amp;", ctx.app_name)
 		self.assertEqual(json.loads(ctx.branding_json), get_portal_branding())
