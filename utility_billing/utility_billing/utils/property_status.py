@@ -15,6 +15,7 @@ from frappe.utils import getdate, today
 
 from .contract_status import set_released_contracts_inactive
 from .item_price_scope import property_contract_period
+from .lease_overlap import cancelled_contract_requests
 from .release import contract_releases, owned_period
 
 HELD_STATUSES = ("Occupied", "Reserved")
@@ -66,6 +67,8 @@ def release_ended_leases() -> list[str]:
 def get_lease_ends(property_names: list[str]) -> dict[str, list]:
 	"""Return the end date of every active lease of the given properties.
 
+	A request whose Contracts are all cancelled holds no lease.
+
 	Args:
 		property_names: ``Utility Property`` names.
 
@@ -84,6 +87,7 @@ def get_lease_ends(property_names: list[str]) -> dict[str, list]:
 		.where(lease.utility_property.isin(property_names))
 		.where(lease.is_active == 1)
 		.where(request.docstatus == 1)
+		.where(request.name.notin(cancelled_contract_requests()))
 		.distinct()
 		.run(as_dict=True)
 	)

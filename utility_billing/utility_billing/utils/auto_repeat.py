@@ -6,6 +6,7 @@ from frappe.query_builder import DocType
 from frappe.utils import add_days, cint, date_diff, getdate, today
 
 from utility_billing.utility_billing.utils.contract_status import contract_requirement_blocks
+from utility_billing.utility_billing.utils.lease_overlap import cancelled_contract_requests
 from utility_billing.utility_billing.utils.line_request import line_request
 from utility_billing.utility_billing.utils.release import contract_releases, owns
 from utility_billing.utility_billing.utils.request_prices import is_item_price_approach, last_billed_day
@@ -288,6 +289,7 @@ def create_item_price_sales_invoices():
 			"billing_day_of_month",
 		],
 	)
+	cancelled = set(cancelled_contract_requests().run(pluck=True)) if rows else set()
 
 	for row in rows:
 		try:
@@ -329,6 +331,9 @@ def create_item_price_sales_invoices():
 				and is_item_price_approach()
 				and billing_date > last_billed_day(request, row.utility_property, row.end_date)
 			):
+				continue
+
+			if request.name in cancelled:
 				continue
 
 			# The drafts are inserted without validation, so Require Contract is

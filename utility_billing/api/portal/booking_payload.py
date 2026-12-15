@@ -19,6 +19,7 @@ from utility_billing.utility_billing.utils.release import contract_releases
 from utility_billing.utility_billing.utils.lease_status import (
 	derive_allocation_status,
 	derive_lease_status,
+	get_cancelled_contract_requests,
 	get_contract_rows,
 	get_contracts_by_request,
 )
@@ -206,7 +207,12 @@ def serialise_request(
 		"nrcpassport_no": data.get("nrcpassport_no"),
 		"notes": strip_html(data.get("remarks") or "") or "",
 		"docstatus": cint(data.get("docstatus")),
-		"lease_status": derive_lease_status(data.get("docstatus"), contract, contract_rows),
+		"lease_status": derive_lease_status(
+			data.get("docstatus"),
+			contract,
+			contract_rows,
+			contracts_cancelled=not contract and data.get("name") in get_cancelled_contract_requests([data.get("name")]),
+		),
 		"contract": contract.get("name") if contract else None,
 		"contract_status": contract.get("status") if contract else None,
 		"is_signed": cint(contract.get("is_signed")) if contract else 0,
