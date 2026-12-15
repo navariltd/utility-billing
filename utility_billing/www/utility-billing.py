@@ -8,10 +8,13 @@ an extra round trip.
 
 import json
 import re
+from html import escape
 
 import frappe
 import frappe.sessions
 from frappe import _
+
+from utility_billing.branding import get_portal_branding, json_for_script
 
 no_cache = 1
 
@@ -40,17 +43,20 @@ def get_context_for_dev():
 def _get_page_context() -> dict:
 	"""Build the template context for the portal page."""
 	boot = _get_boot()
-	app_name = frappe.get_website_settings("app_name") or frappe.get_system_settings("app_name")
+	branding = get_portal_branding()
+	escaped_title = escape(branding["title"], quote=True)
+	escaped_favicon = escape(branding["favicon"], quote=True)
 
 	return {
 		"boot": _serialize_boot(boot),
 		"csrf_token": frappe.sessions.get_csrf_token(),
-		"app_name": f"{app_name} | Rental Portal" if app_name and app_name != "Frappe" else "Rental Portal",
-		"icon_96": ICON_URL,
-		"apple_touch_icon": ICON_URL,
-		"mask_icon": ICON_URL,
-		"favicon_svg": ICON_URL,
-		"favicon_ico": ICON_URL,
+		"app_name": escaped_title,
+		"icon_96": escaped_favicon,
+		"apple_touch_icon": escaped_favicon,
+		"mask_icon": escaped_favicon,
+		"favicon_svg": escaped_favicon,
+		"favicon_ico": escaped_favicon,
+		"branding_json": json_for_script(branding),
 		"sitename": boot.get("sitename") or frappe.local.site,
 		"preload_links": "",
 	}
@@ -74,4 +80,3 @@ def _serialize_boot(boot: dict) -> str:
 	boot_json = CLOSING_SCRIPT_TAG_PATTERN.sub("", boot_json)
 
 	return json.dumps(boot_json)
-

@@ -10,6 +10,7 @@
  */
 
 import { Logo } from "@/components/logo";
+import { getPortalBranding } from "@/lib/branding";
 import { NavMain } from "@/components/nav-main";
 import { NavUser } from "@/components/nav-user";
 import {
@@ -201,7 +202,9 @@ export function AppSidebar({
                   <Logo size={24} className="text-current" />
                 </div>
                 <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-medium">Rental Billing</span>
+                  <span className="truncate font-medium">
+                    {getPortalBranding().title}
+                  </span>
                   <span className="truncate text-xs">
                     {isAuthenticated ? `${portalRole} Portal` : "Welcome"}
                   </span>

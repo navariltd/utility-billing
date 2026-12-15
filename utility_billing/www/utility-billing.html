@@ -6,7 +6,7 @@
 			name="viewport"
 			content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no"
 		/>
-		<title>Rental Portal | Utility Billing & Property Management</title>
+		<title>{{ app_name }}</title>
 		<meta
 			name="description"
 			content="Streamline your utility billing, property leasing, and tenant management with our ERPNext-powered portal."
@@ -14,8 +14,8 @@
 
 		<!-- Favicon and touch icons (rendered by Frappe's www template context) -->
 		<link rel="apple-touch-icon" sizes="180x180" href="{{ apple_touch_icon }}" />
-		<link rel="icon" type="image/png" href="{{ icon_96 }}" sizes="96x96" />
-		<link rel="icon" type="image/svg+xml" href="{{ favicon_svg }}" />
+		<link rel="icon" href="{{ icon_96 }}" sizes="96x96" />
+		<link rel="icon" href="{{ favicon_svg }}" />
 		<link rel="shortcut icon" href="{{ favicon_ico }}" />
 		<link rel="mask-icon" href="{{ mask_icon }}" color="#000000" />
 
@@ -39,6 +39,7 @@
 	<body>
 		<div id="root" vaul-drawer-wrapper="true"></div>
 
+		<script type="application/json" id="utility-billing-branding">{{ branding_json }}</script>
 		<script>
 			window.csrf_token = '{{ csrf_token }}';
 			if (!window.frappe) window.frappe = {};

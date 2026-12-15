@@ -40,7 +40,8 @@
   "branding_section",
   "app_title",
   "branding_column",
-  "app_logo"
+  "app_logo",
+  "app_favicon"
  ],
  "fields": [
   {
@@ -243,7 +244,7 @@
    "fieldname": "branding_section",
    "fieldtype": "Section Break",
    "label": "Branding",
-   "description": "Shown in the apps screen, Desk sidebar and app switcher. Leave blank to use the defaults."
+   "description": "Shown in the apps screen, Desk sidebar, app switcher and inside the Rental Portal. Leave blank to use the defaults."
   },
   {
    "fieldname": "app_title",
@@ -266,6 +267,15 @@
    "permlevel": 1,
    "make_attachment_public": 1,
    "description": "Upload a public PNG, JPEG or WebP (max 2 MiB, 2048 x 2048 px). Square 256 x 256 recommended. Anyone with the URL can view it. Leave blank to restore the original logo. External links are not allowed."
+  },
+  {
+   "fieldname": "app_favicon",
+   "fieldtype": "Attach Image",
+   "label": "Favicon",
+   "reqd": 0,
+   "permlevel": 1,
+   "make_attachment_public": 1,
+   "description": "Optional browser tab icon for the Rental Portal. Square PNG, JPEG or WebP (max 2 MiB); 64 x 64 px or larger recommended. Leave blank to use the App Logo, or the default icon."
   }
  ],
  "index_web_pages_for_search": 1,
