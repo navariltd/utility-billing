@@ -8,6 +8,7 @@
  */
 
 import { Logo } from "@/components/logo";
+import { getPortalBranding } from "@/lib/branding";
 import { FileText, Home, ShieldCheck } from "lucide-react";
 
 const HIGHLIGHTS = [
@@ -33,7 +34,7 @@ export function AuthBrandPanel({ title, description }: AuthBrandPanelProps) {
             <Logo size={22} />
           </span>
           <span className="text-sm font-semibold tracking-wide">
-            Rental Billing
+            {getPortalBranding().title}
           </span>
         </div>
 

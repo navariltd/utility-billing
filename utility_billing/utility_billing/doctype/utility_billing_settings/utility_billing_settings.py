@@ -5,16 +5,23 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+
 class UtilityBillingSettings(Document):
 	def validate(self):
+		from utility_billing.branding import validate_branding
+
+		validate_branding(self)
 		self.validate_deferred_accounts()
 		self.validate_default_parent_cost_centers()
 
+	def on_update(self):
+		from utility_billing.branding import invalidate_branding_cache
+
+		invalidate_branding_cache(self)
+
 	def validate_deferred_accounts(self):
 		"""Ensure each company is mapped to a single deferred account."""
-		companies = [
-			row.company for row in self.get("deferred_accounts") or [] if row.company
-		]
+		companies = [row.company for row in self.get("deferred_accounts") or [] if row.company]
 
 		if len(companies) != len(set(companies)):
 			frappe.throw(_("Each company can only be mapped to one deferred account."))
@@ -59,23 +66,24 @@ class UtilityBillingSettings(Document):
 	def update_tenancy_end_notification(self):
 		"""Update or create the tenancy end notification based on months in advance."""
 		months = self.months_in_advance_to_notify_of_tenancy_ending or 6
-		days_in_advance = months * 30  
+		days_in_advance = months * 30
 
 		notification_name = "Tenancy End Notification"
 
 		if not frappe.db.exists("Notification", notification_name):
-			frappe.get_doc({
-				"doctype": "Notification",
-				"name": notification_name,
-				"subject": "Tenancy Ending: {{ doc.utility_property }}",
-				"document_type": "Contract Utility Property Item",
-				"module": "Utility Billing",
-				"event": "Days After",
-				"days_in_advance": days_in_advance,
-				"date_changed": "end_date",
-				"send_system_notification": 1,
-				"enabled": 1,
-				"message": """
+			frappe.get_doc(
+				{
+					"doctype": "Notification",
+					"name": notification_name,
+					"subject": "Tenancy Ending: {{ doc.utility_property }}",
+					"document_type": "Contract Utility Property Item",
+					"module": "Utility Billing",
+					"event": "Days After",
+					"days_in_advance": days_in_advance,
+					"date_changed": "end_date",
+					"send_system_notification": 1,
+					"enabled": 1,
+					"message": """
 <h3>Tenancy Contract Expiry</h3>
 
 <p>The tenancy for <strong>{{ doc.utility_property }}</strong> is ending soon.</p>
@@ -88,11 +96,12 @@ class UtilityBillingSettings(Document):
 
 <p>Kindly review or renew the tenancy if necessary.</p>
 """,
-				"recipients": [
-					{"receiver_by_role": "Property Manager"},
-					{"receiver_by_role": "Property User"},
-				]
-			}).insert(ignore_permissions=True)
+					"recipients": [
+						{"receiver_by_role": "Property Manager"},
+						{"receiver_by_role": "Property User"},
+					],
+				}
+			).insert(ignore_permissions=True)
 		else:
 			frappe.db.set_value("Notification", notification_name, "days_in_advance", days_in_advance)
 			frappe.db.commit()

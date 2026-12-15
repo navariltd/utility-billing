@@ -42,7 +42,11 @@ add_to_apps_screen = [
 
 # include js, css files in header of desk.html
 # app_include_css = "/assets/utility_billing/css/utility_billing.css"
-app_include_js = "/assets/utility_billing/js/demo.js"
+app_include_js = [
+	"/assets/utility_billing/js/demo.js",
+	"/assets/utility_billing/js/branding_fallback.js",
+]
+boot_session = "utility_billing.branding.apply_branding_to_boot"
 
 # include js, css files in header of web template
 # web_include_css = "/assets/utility_billing/css/utility_billing.css"
