@@ -40,6 +40,23 @@ A site with a Sales Order approval workflow can use it to let fixed orders skip 
 
 Lines added to a draft fixed order are kept and skip approval with it.
 
+The **Sales Invoice** has the same read only **Billing Source** field in its Utility Billing section. It shows **Fixed Billing** on:
+
+- invoices created by fixed billing (**Start Billing** with Sales Invoice, and its monthly Auto Repeat);
+- invoices made from Sales Orders when every Sales Order on the invoice is Fixed Billing.
+
+It is set when the invoice is first saved and never changes afterwards. It is blank on every other invoice, including:
+
+- an invoice made from a normal Sales Order, or from a mix of fixed and normal Sales Orders;
+- an invoice created by hand, through the REST API or by Data Import, whatever value was sent;
+- a duplicate, an amendment or a credit note.
+
+Lines added to an invoice made from a fixed Sales Order do not change it.
+
+A fixed Sales Order can only be invoiced on its own. Adding a fixed Sales Order to an invoice that already has a normal one is refused. Adding a normal Sales Order after a fixed one makes the invoice an ordinary, non fixed invoice.
+
+A site with a Sales Invoice approval workflow can use the field in a transition condition the same way, for example `doc.billing_source == "Fixed Billing"`. No workflow ships with the app; each site sets up its own.
+
 ---
 
 ## 🚀 Quick Navigation

@@ -97,11 +97,22 @@ def populate_bill(doc, assignment, structure, date):
 
 
 def guard_billing_source(doc, method=None):
-    if doc.is_new():
-        if not doc.flags.from_fixed_billing:
-            doc.set(SOURCE_FIELD, None)
+    if not doc.is_new():
+        doc.set(SOURCE_FIELD, frappe.db.get_value(doc.doctype, doc.name, SOURCE_FIELD))
         return
-    doc.set(SOURCE_FIELD, frappe.db.get_value(doc.doctype, doc.name, SOURCE_FIELD))
+    fixed = doc.flags.from_fixed_billing or (doc.doctype == 'Sales Invoice' and made_from_fixed_orders(doc))
+    doc.set(SOURCE_FIELD, FIXED_SOURCE if fixed else None)
+
+
+def made_from_fixed_orders(invoice):
+    if invoice.get('is_return') or invoice.get('amended_from'):
+        return False
+    orders = {row.sales_order for row in invoice.get('items') or [] if row.get('sales_order')}
+    if not orders:
+        return False
+    fixed = frappe.get_all('Sales Order', filters={
+        'name': ('in', list(orders)), 'docstatus': 1, SOURCE_FIELD: FIXED_SOURCE}, pluck='name')
+    return len(fixed) == len(orders)
 
 
 def validate_fixed_bill(doc, method=None):
@@ -154,11 +165,10 @@ def create_bill(assignment, date, doctype='Sales Invoice', auto_repeat=None, ign
     doc.customer, doc.company = assignment.customer, assignment.company
     doc.fixed_utility_bill = 1
     doc.bill_structure_assignment = assignment.name
-    if doctype == 'Sales Order':
-        if assignment.get('utility_service_request'):
-            doc.utility_service_request = assignment.utility_service_request
-        doc.set(SOURCE_FIELD, FIXED_SOURCE)
-        doc.flags.from_fixed_billing = True
+    if doctype == 'Sales Order' and assignment.get('utility_service_request'):
+        doc.utility_service_request = assignment.utility_service_request
+    doc.set(SOURCE_FIELD, FIXED_SOURCE)
+    doc.flags.from_fixed_billing = True
     doc.set(DATE_FIELDS[doctype], date)
     if doctype == 'Sales Invoice':
         doc.set_posting_time = 1

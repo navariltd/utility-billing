@@ -67,13 +67,15 @@ See the [demo walkthrough](Billing-Demo-Walkthrough.md) for examples with meters
 
 For a non-metered structure, open its submitted **Bill Structure Assignment** and click **Start Billing**. Choose the first billing date and either Sales Invoice or Sales Order. The first bill is created directly, without a Meter Reading, and a Monthly Auto Repeat generates subsequent bills as drafts.
 
-Each Sales Order this creates is marked **Billing Source: Fixed Billing**. Only fixed billing sets it, and it cannot be changed, so a site approval workflow can let these orders skip approval (see [Sales Order and Invoice](Sales-Order-and-Invoice.md)). When the assignment has a **Utility Service Request**, a fixed Sales Order takes it too. A fixed Sales Invoice does not, so Require Contract applies to it as before.
+Each bill this creates, Sales Order or Sales Invoice, is marked **Billing Source: Fixed Billing**, and so is a Sales Invoice made from fixed Sales Orders. Only these paths set it, and it cannot be changed, so a site approval workflow can let these bills skip approval (see [Sales Order and Invoice](Sales-Order-and-Invoice.md)). When the assignment has a **Utility Service Request**, a fixed Sales Order takes it too. A fixed Sales Invoice does not, so Require Contract applies to it as before.
 
 Lines you add to a draft fixed bill are kept for that bill only. The structure lines are recalculated on every save and submit, and the next month's bill is built again from the structure alone, so a one off line is never carried over.
 
 Use **View Billing Schedule** on the assignment to review or pause its Auto Repeat. Each new bill recalculates the structure for its billing date; it does not blindly copy the previous amounts. The scheduler must be running for automatic generation.
 
 When creating a replacement assignment for the same customer, company and property, an earlier open-ended assignment is linked automatically. Saving the replacement as a draft leaves the old assignment active. Submitting it ends the old assignment the day before the new one starts, provided no existing bills would be excluded.
+
+**Change Bill Structure** carries the assignment's **Utility Service Request** over to the replacement, so fixed Sales Orders from the new assignment keep the request link. If that request has since been cancelled or now belongs to another customer, the change is refused, because the current assignment can no longer be saved; correct or clear the request on the current assignment first.
 
 When changing a recurring fixed assignment, use the first day of a month. The old schedule ends with the old assignment. A new fixed structure starts a replacement schedule; a metered structure uses Meter Readings instead. Billing checks prevent two active bills for the same customer, property and month, including when a legacy Meter Reading was used for a fixed bill.
 
