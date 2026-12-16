@@ -2,68 +2,78 @@ import frappe
 from frappe.model.document import Document
 
 
+READING_LINE_FIELDS = (
+	"item_code",
+	"meter_number",
+	"uom",
+	"stock_uom",
+	"qty",
+	"current_reading",
+	"previous_reading",
+	"consumption",
+)
+
+
 def sync_meter_readings(
 	doc: Document,
 	items_field: str = "items",
 	target_field: str = "meter_readings",
 ) -> None:
 	"""
-	Sync Sales Order / Invoice meter_readings table from all Meter Reading items
-	referenced in the Sales Order / Invoice items table, using meter_number as key.
+	Sync the meter_readings table of a Sales Order / Invoice with the lines of the
+	Meter Readings its items reference: one row per reading line, keyed by the
+	reading and its line, with or without a meter number. Rows the sync did not
+	build are kept.
 	"""
-
-	items = getattr(doc, items_field, []) or []
-	if not items:
-		return
-
-	unique_meter_readings = list(
-		{item.meter_reading for item in items if getattr(item, "meter_reading", None)}
+	readings = list(
+		dict.fromkeys(item.meter_reading for item in doc.get(items_field) or [] if item.get("meter_reading"))
 	)
-	if not unique_meter_readings:
+	if not readings:
 		return
 
-	items_by_meter = {}
-	for mr_name in unique_meter_readings:
-		try:
-			mr_doc = frappe.get_doc("Meter Reading", mr_name)
-		except frappe.DoesNotExistError:
-			frappe.throw(f"Meter Reading {mr_name} does not exist")
-
-		for item in getattr(mr_doc, "items", []) or []:
-			meter_number = getattr(item, "meter_number", None)
-			if not meter_number:
-				continue
-
-			items_by_meter[meter_number] = {
-				"meter_reading": mr_name,
-				"item_code": item.item_code,
-				"item_name": getattr(item, "item_name", None),
-				"stock_uom": getattr(item, "stock_uom", None),
-				"meter_number": meter_number,
-				"uom": getattr(item, "uom", None),
-				"qty": getattr(item, "qty", 1),
-				"current_reading": getattr(item, "current_reading", None),
-				"previous_reading": getattr(item, "previous_reading", None),
-				"consumption": getattr(item, "consumption", None),
-				"description": getattr(item, "description", None),
+	lines = {}
+	for name in readings:
+		if not frappe.db.exists("Meter Reading", name):
+			frappe.throw(f"Meter Reading {name} does not exist")
+		for line in frappe.get_doc("Meter Reading", name).items:
+			lines[(name, line.name)] = {
+				"meter_reading": name,
+				"meter_reading_item": line.name,
+				**{field: line.get(field) for field in READING_LINE_FIELDS},
 			}
 
-	existing_rows = getattr(doc, target_field, []) or []
-	rows_by_meter = {row.meter_number: row for row in existing_rows if getattr(row, "meter_number", None)}
+	rows = doc.get(target_field) or []
+	keyed = {(row.meter_reading, row.meter_reading_item): row for row in rows if row.get("meter_reading_item")}
+	unkeyed = [row for row in rows if not row.get("meter_reading_item") and row.get("meter_reading") in readings]
 
-	for meter_number, data in items_by_meter.items():
-		row = rows_by_meter.get(meter_number)
+	for key, values in lines.items():
+		row = keyed.get(key)
 		if not row:
-			row = doc.append(target_field, {})
-			row.meter_number = meter_number
+			row = next(
+				(
+					candidate
+					for candidate in unkeyed
+					if candidate.meter_reading == values["meter_reading"]
+					and candidate.item_code == values["item_code"]
+					and (candidate.meter_number or None) == (values["meter_number"] or None)
+				),
+				None,
+			)
+			if row:
+				unkeyed.remove(row)
+			else:
+				row = doc.append(target_field, {})
+		row.update(values)
 
-		for field, value in data.items():
-			setattr(row, field, value)
-
-	doc.set(
-		target_field,
-		[row for row in doc.get(target_field) if getattr(row, "meter_number", None) in items_by_meter],
-	)
+	stale = [
+		row
+		for row in doc.get(target_field)
+		if row.get("meter_reading_item") and (row.meter_reading, row.meter_reading_item) not in lines
+	]
+	if stale:
+		doc.set(target_field, [row for row in doc.get(target_field) if row not in stale])
+		for idx, row in enumerate(doc.get(target_field), 1):
+			row.idx = idx
 
 
 @frappe.whitelist()

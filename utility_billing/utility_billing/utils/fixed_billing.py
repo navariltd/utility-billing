@@ -7,6 +7,9 @@ from .billing_formula import calculate_rows
 from .structure_billing import assignment_for_date
 
 DATE_FIELDS = {'Sales Invoice': 'posting_date', 'Sales Order': 'transaction_date'}
+LINE_FIELD = 'fixed_bill_line'
+SOURCE_FIELD = 'billing_source'
+FIXED_SOURCE = 'Fixed Billing'
 
 
 def fixed_structure(assignment, date):
@@ -59,18 +62,24 @@ def populate_bill(doc, assignment, structure, date):
     if not rates:
         frappe.throw(_('The Bill Structure has no billable charges for this date.'))
     original = list(doc.get('items') or [])
+    structure_lines = [row for row in original if row.get(LINE_FIELD)]
+    extra_lines = [row for row in original if not row.get(LINE_FIELD)]
     doc.set('items', [])
     for i, rate in enumerate(rates):
-        values = dict(item_code=rate['item'], qty=rate['qty'], rate=rate['rate'])
+        values = {'item_code': rate['item'], 'qty': rate['qty'], 'rate': rate['rate'], LINE_FIELD: 1}
         if doc.doctype == 'Sales Order':
             values['delivery_date'] = date
         if assignment.property:
             values['utility_property'] = assignment.property
-        if i < len(original) and original[i].item_code == rate['item']:
+        if i < len(structure_lines) and structure_lines[i].item_code == rate['item']:
             for key in ('sales_order', 'so_detail'):
-                if original[i].get(key):
-                    values[key] = original[i].get(key)
+                if structure_lines[i].get(key):
+                    values[key] = structure_lines[i].get(key)
         doc.append('items', values)
+    for row in extra_lines:
+        doc.append('items', row)
+    for idx, row in enumerate(doc.items, 1):
+        row.idx = idx
     if assignment.property and not doc.get('utility_property'):
         doc.utility_property = assignment.property
     doc.ignore_pricing_rule = 1
@@ -85,6 +94,14 @@ def populate_bill(doc, assignment, structure, date):
     if not doc.get('currency'):
         doc.currency = frappe.db.get_value('Company', assignment.company, 'default_currency')
     AccountsController.append_taxes_from_item_tax_template(doc)
+
+
+def guard_billing_source(doc, method=None):
+    if doc.is_new():
+        if not doc.flags.from_fixed_billing:
+            doc.set(SOURCE_FIELD, None)
+        return
+    doc.set(SOURCE_FIELD, frappe.db.get_value(doc.doctype, doc.name, SOURCE_FIELD))
 
 
 def validate_fixed_bill(doc, method=None):
@@ -137,6 +154,11 @@ def create_bill(assignment, date, doctype='Sales Invoice', auto_repeat=None, ign
     doc.customer, doc.company = assignment.customer, assignment.company
     doc.fixed_utility_bill = 1
     doc.bill_structure_assignment = assignment.name
+    if doctype == 'Sales Order':
+        if assignment.get('utility_service_request'):
+            doc.utility_service_request = assignment.utility_service_request
+        doc.set(SOURCE_FIELD, FIXED_SOURCE)
+        doc.flags.from_fixed_billing = True
     doc.set(DATE_FIELDS[doctype], date)
     if doctype == 'Sales Invoice':
         doc.set_posting_time = 1

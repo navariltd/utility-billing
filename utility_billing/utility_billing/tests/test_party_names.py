@@ -99,9 +99,9 @@ class TestRequestNames(PartyNamesCase):
         self.assertTrue(meta.get_field("lead_name").read_only)
 
 
-class TestReadOnlyStructure(PartyNamesCase):
-    def test_the_structure_is_read_only_and_still_fills_the_items(self):
-        self.assertTrue(frappe.get_meta("Utility Service Request").get_field("utility_bill_structure").read_only)
+class TestEditableStructure(PartyNamesCase):
+    def test_the_structure_is_editable_and_still_fills_the_items(self):
+        self.assertFalse(frappe.get_meta("Utility Service Request").get_field("utility_bill_structure").read_only)
         structure = self.structure()
 
         request = self.request("Customer", self.customer.name, utility_bill_structure=structure.name)

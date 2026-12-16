@@ -9,6 +9,7 @@
   "item_code",
   "meter_number",
   "meter_reading",
+  "meter_reading_item",
   "column_break_fkvl",
   "current_reading",
   "previous_reading",
@@ -85,6 +86,13 @@
    "options": "Meter Reading"
   },
   {
+   "fieldname": "meter_reading_item",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Meter Reading Item",
+   "read_only": 1
+  },
+  {
    "fieldname": "consumption",
    "fieldtype": "Float",
    "in_filter": 1,
@@ -102,7 +110,7 @@
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-01-22 22:48:04.644415",
+ "modified": "2026-12-16 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Utility Billing",
  "name": "Sales Invoice Meter Reading",

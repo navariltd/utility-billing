@@ -116,6 +116,7 @@ def create_sales_order(meter_reading):
 				"item_code": i.item_code,
 				"meter_number": i.meter_number,
 				"meter_reading": meter_reading.name,
+				"meter_reading_item": i.name,
 				"uom": i.uom,
 				"stock_uom": i.stock_uom,
 				"qty": 1,

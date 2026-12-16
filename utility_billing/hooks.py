@@ -201,7 +201,10 @@ doc_events = {
 	# 	"on_trash": "method"
 	# }
 	"Sales Order": {
-		"before_validate": ["utility_billing.utility_billing.utils.fixed_billing.validate_fixed_bill"],
+		"before_validate": [
+			"utility_billing.utility_billing.utils.fixed_billing.guard_billing_source",
+			"utility_billing.utility_billing.utils.fixed_billing.validate_fixed_bill",
+		],
 		"validate": ["utility_billing.utility_billing.overrides.server.sales_order.validate"],
 	},
 	"Sales Invoice": {
