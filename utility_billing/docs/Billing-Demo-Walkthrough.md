@@ -197,7 +197,7 @@ This step changes James's billing from December onward.
 2. Click **Change Bill Structure**, choose **Residential Water and Sewerage**, and enter Effective Date **1 December 2026**.
 3. Click **Create Assignment**.
 
-**Expected result:** A new assignment starts on 1 December. The old assignment ends on 30 November, and the new record links to it through **Previous Assignment**.
+**Expected result:** A new assignment starts on 1 December. The old assignment ends on 30 November, and the new record links to it through **Previous Assignment**. If the old assignment has a **Utility Service Request**, the new one has it too.
 
 4. Open James's draft reading, change its date to **1 December 2026**, keep Current Reading **15**, and save.
 

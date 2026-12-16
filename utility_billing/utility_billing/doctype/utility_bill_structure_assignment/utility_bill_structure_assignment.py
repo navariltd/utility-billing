@@ -136,7 +136,7 @@ class UtilityBillStructureAssignment(Document):
             replacement = frappe.get_doc(dict(doctype=self.doctype, customer=self.customer, company=self.company,
                 property=self.property, utility_bill_structure=new_structure, start_date=effective_date,
                 end_date=self.end_date if self.end_date and getdate(self.end_date) >= effective_date else None,
-                previous_assignment=self.name))
+                previous_assignment=self.name, utility_service_request=self.get('utility_service_request')))
             replacement.insert()
             replacement.submit()
             return replacement.name
