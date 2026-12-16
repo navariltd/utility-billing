@@ -19,6 +19,8 @@ The **Sales Order** and **Sales Invoice** Doctypes in ERPNext have been customiz
 
 The **Meter Readings** table allows utility meter readings to be captured for both sales orders and invoices. This ensures that all utility-related data is available for accurate billing.
 
+It has one row for each line of the Meter Readings the order or invoice bills, including lines without a meter number. Two lines on the same meter give two rows. Rows added by hand are kept.
+
 ### 2. **Utility Service Request Link**
 
 This field links the sales order and sales invoice to a **Utility Service Request**, making it easy to track the specific utility services associated with each order or invoice.
@@ -26,6 +28,17 @@ This field links the sales order and sales invoice to a **Utility Service Reques
 ### 3. **Block Information for Items**
 
 A **Link** field is added to both the sales order and sales invoice item sections, allowing each item to be associated with a **Utility Tariff Block** for accurate utility billing.
+
+### 4. **Billing Source**
+
+A read only **Billing Source** field on the Sales Order shows **Fixed Billing** on the orders created by fixed billing (**Start Billing** on a Bill Structure Assignment and its monthly Auto Repeat), and is blank on every other order. Any other value sent on a new order is cleared, a saved value cannot be changed, and Duplicate and Amend leave it blank.
+
+A site with a Sales Order approval workflow can use it to let fixed orders skip approval:
+
+1. On the transition that sends an order for approval, set the condition `doc.billing_source != "Fixed Billing"`.
+2. Add a transition from the draft state to the approved (submitted) state, for example with the action **Submit Fixed Bill**, allowed for the role that prepares orders, with the condition `doc.billing_source == "Fixed Billing"`. That role needs **Submit** permission on Sales Order, since this transition submits the order.
+
+Lines added to a draft fixed order are kept and skip approval with it.
 
 ---
 
